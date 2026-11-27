@@ -995,8 +995,46 @@ int TfrmMain::UpdateButtonFromJson(unsigned int btnId, AnsiString json)
 	return 0;
 }
 
+/** Plugins requesting autoload are enabled once (first time seen); the user can disable them later in settings */
+void TfrmMain::ApplyPluginAutoload(void)
+{
+	std::vector<AnsiString> names;
+	PhoneInterface::GetAutoloadDlls(names);
+	bool changed = false;
+	for (size_t i = 0; i < names.size(); i++)
+	{
+		const std::string key = names[i].LowerCase().c_str();
+		bool offered = false;
+		for (size_t k = 0; k < appSettings.phoneAutoloadOffered.size(); k++)
+		{
+			if (appSettings.phoneAutoloadOffered[k] == key)
+				offered = true;
+		}
+		if (offered)
+			continue;
+		appSettings.phoneAutoloadOffered.push_back(key);
+		changed = true;
+		bool enabled = false;
+		for (std::list<PhoneConf>::const_iterator it = appSettings.phoneConf.begin(); it != appSettings.phoneConf.end(); ++it)
+		{
+			if (it->dllName.LowerCase() == names[i].LowerCase())
+				enabled = true;
+		}
+		if (!enabled)
+		{
+			PhoneConf conf;
+			conf.dllName = names[i];
+			appSettings.phoneConf.push_back(conf);
+			LOG("Plugin %s requests autoload: enabled (it can be disabled in Settings / Plugins)\n", names[i].c_str());
+		}
+	}
+	if (changed && appSettings.Write(Paths::GetConfig()) != 0)
+		LOG("Failed to save settings after plugin autoload\n");
+}
+
 void __fastcall TfrmMain::FormDestroy(TObject *Sender)
 {
+	PhoneInterface::mainPageControl = NULL;	// plugin pages are destroyed together with the page control
 #ifdef USE_VIDEO
 	// before CLog is destroyed: Shutdown logs when it stops a running dump
 	VideoRawDump::Shutdown();	// closes a running raw dump file
@@ -1103,8 +1141,11 @@ void __fastcall TfrmMain::tmrStartupTimer(TObject *Sender)
 	popupAccount = new TPopupMenu(this);
 	StatusBar->OnMouseUp = StatusBarMouseUp;
 	PhoneInterface::trayPopupMenu = popupTray;
+	PhoneInterface::mainPageControl = pcMain;
 
 	PhoneInterface::EnumerateDlls(dir + "\\phone");
+	ApplyPluginAutoload();
+	PublishRestore();		// before plugins start (they read the presence)
 	PhoneInterface::UpdateProfileDir(dir);
 	PhoneInterface::SetCfg(appSettings.phoneConf);
 	PhoneInterface::UpdateRegistrationState(0, Callback::REG_STATE_UNREGISTER_OK);
@@ -4537,7 +4578,8 @@ void __fastcall TfrmMain::actContactsCsvImportExecute(TObject *Sender)
 
 void __fastcall TfrmMain::pcMainChange(TObject *Sender)
 {
-	frmHistory->SetUpdating(pcMain->ActivePage == tsHistory);	
+	frmHistory->SetUpdating(pcMain->ActivePage == tsHistory);
+	PhoneInterface::OnMainPageChanged();
 }
 //---------------------------------------------------------------------------
 

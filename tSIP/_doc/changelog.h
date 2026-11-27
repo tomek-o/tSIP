@@ -1505,5 +1505,16 @@ Version 0.4.1
 	- FIXED: registration state at start was reported for a non-existing account (the user agent was not known yet); a message that could not be sent at all (e.g. account without user agent) was shown as being sent forever
 	- FIXED: scripts: an exception thrown by a function called from a script (e.g. clipboard used by other program) left a dangling entry in the list of running scripts and made the script window wait forever when closed; FindWindowByCaptionAndExeName() blocked the whole application when another application was hung
 	- FIXED: main settings file with a value of a wrong type (edited by hand) prevented the application from starting; the backup file (settings saved before) is used then, if it is not usable either it is handled like an invalid file (message, configuration not overwritten)
+
+Version 0.4.2
+	- plugin interface:
+		- plugins can add their own page to the main window (next to Dialpad/Contacts/History): Invoke AddMainPage / RemoveMainPage / SelectMainPage and event main_page, v1: optional exports SetCallbackAddMainPage and SetCallbackRemoveMainPage
+		- v2: SendMessage with "open":true only opens the message window of the target (text optional, nothing is sent)
+		- v2: GetPresence method and "presence" event (presence published by the user in the PUBLISH window)
+		- v2: optional export tSipPluginAutoload - the plugin is enabled when it is found in the phone directory for the first time (offered once, the user can disable it later)
+	- presence published with PUBLISH:
+		- status, note and accounts are restored after restart: published again at start (it is still unpublished on exit); plugins read it with GetPresence
+		- Publish dialog: "Unpublish" removes the presence (and it is not published again after restart)
+	- new plugin tSIP-plugin-Neighbours (separate project): "Neighbours" page in the main window with SIP applications found in the local network (Bonjour, compatible with Blink Neighbours), calls and messages peer-to-peer; announces this tSIP the same way, with the published presence
 */
 

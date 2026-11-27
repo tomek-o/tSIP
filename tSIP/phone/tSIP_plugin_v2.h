@@ -53,6 +53,16 @@ extern "C" {
 /** \brief Name of the function exported by v2 plugin */
 #define TSIP_PLUGIN_INIT_NAME "tSipPluginInit"
 
+/** \brief Optional export of v2 plugin: tells the host to enable the plugin when it is found in the "phone"
+	directory for the first time (autoload)
+
+	Called during enumeration of plugins, before tSipPluginInit: must only return a constant (no initialization,
+	no I/O). The host offers autoload once per DLL name: if the user disables the plugin later, it stays disabled.
+	\return non-zero to request autoload
+*/
+#define TSIP_PLUGIN_AUTOLOAD_NAME "tSipPluginAutoload"
+typedef int (TSIP_V2_CALL *pfTSipPluginAutoload)(void);
+
 /** \brief Check if table entry is present (fits table size known by other side)
 	\param api pointer to TSIP_HOST_API / TSIP_PLUGIN_API
 	\param member member name
@@ -134,7 +144,11 @@ struct TSIP_HOST_API
 			"level":N}; transmitted audio mixed into local playback (not recorded), level in percent 0..200
 		- "StartRecording": {"uid":N} (uid optional) -> {"recording":bool, "file":"..."};
 			uses recording settings from configuration (TSIP_ERR_NOT_AVAILABLE if disabled)
-		- "SendMessage": {"target":"...", "text":"...", "accountId":N} - SIP MESSAGE, sent through message
+		- "GetPresence": {"accountId":N} (optional) -> {"accountId", "active", "open", "note"} - presence
+			published by the user (PUBLISH window); active = false: nothing is published
+		- "SendMessage": {"target":"...", "text":"...", "accountId":N, "open":false} - SIP MESSAGE; with
+			"open":true "text" is optional and nothing is sent: the message window of the target is opened
+			(text, if given, is put in its input field). Sent through message
 			window (shown to user); delivery status is not returned
 		- "GetMessages": {"peer":"...", "limit":20} -> {"messages":[{"timestamp","incoming",
 			"contentType","body"}]}, oldest first
@@ -163,6 +177,15 @@ struct TSIP_HOST_API
 		- "Transfer": {"uid":N, "target":"..."} (uid optional) - blind transfer
 		- "SearchContacts": {"query":"...", "limit":20} -> {"contacts":[{"name",
 			"numbers":[...], optional: "company","note"}]}; case-insensitive substring match
+		- "AddMainPage": {"caption":"..."} -> {"pageId":N, "hwnd":N, "width":N, "height":N} - new page
+			(tab) in the main window, owned by plugin: "hwnd" (HWND as number) is the parent for plugin's
+			window. Plugin creates single child window (WS_CHILD) in the main (GUI) thread, e.g. when
+			handling AddMainPage result in Start(); host keeps its size equal to the size of the page
+			(width, height: initial client size). Max 8 pages per plugin. Pages are removed by host
+			after Stop() if plugin did not remove them
+		- "RemoveMainPage": {"pageId":N} - page window and its child windows are destroyed, plugin
+			should destroy its own window first (or just leave it to the host)
+		- "SelectMainPage": {"pageId":N} - make the page active
 	*/
 	int (TSIP_V2_CALL *Invoke)(void *cookie, const char *method, const char *jsonParams, char **jsonResult);
 
@@ -236,6 +259,9 @@ struct TSIP_PLUGIN_API
 		- "call_state": {"uid","state","stateName","incoming","peer","peerName"}
 		- "registration": {"accountId","state","stateName"}
 		- "mwi": {"accountId","newMsg","oldMsg"}
+		- "presence": {"accountId","active","open","note"} - presence published by the user was changed
+			(PUBLISH window: requested or withdrawn); same fields as GetPresence
+		- "main_page": {"pageId","visible"} - page added with AddMainPage was shown / hidden (tab selected / other tab selected)
 		More event types and fields may be added - ignore unknown ones.
 	*/
 	void (TSIP_V2_CALL *OnEvent)(const char *type, const char *json);

@@ -21,10 +21,12 @@ __published:	// IDE-managed Components
 	TMemo *memo;
 	TButton *btnPublish;
 	TButton *btnCancel;
+	void __fastcall cbStatusChange(TObject *Sender);
 private:	// User declarations
 public:		// User declarations
 	__fastcall TfrmPublish(TComponent* Owner);
 	bool IsOpen(void) const;
+	bool IsUnpublish(void) const;
 	bool CurrentAccountOnly(void) const;
 	AnsiString Note(void) const;
 };
@@ -33,6 +35,9 @@ public:		// User declarations
 void ShowPublishDialog(TComponent *owner);
 /** Refreshes the published presence of accounts before their expiry (called periodically) */
 void PublishRefreshDue(void);
+/** Restores the presence published before the application was closed (status, note, accounts from the settings);
+	the PUBLISH is sent by PublishRefreshDue, plugins read it with GetPresence */
+void PublishRestore(void);
 /** Unpublishes the presence of an account; true if an unpublish was queued */
 bool PublishWithdraw(int accountId);
 /** Unpublishes the presence of all accounts (on exit); true if anything was queued */

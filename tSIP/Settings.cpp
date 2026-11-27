@@ -463,6 +463,19 @@ void Settings::UpdateFromJsonValue(const Json::Value &root)
 	}
 
 	{
+		const Json::Value &offeredJson = root["phoneAutoloadOffered"];
+		if (offeredJson.type() == Json::arrayValue)
+		{
+			phoneAutoloadOffered.clear();
+			for (unsigned int i=0; i<offeredJson.size(); i++)
+			{
+				if (offeredJson[i].isString())
+					phoneAutoloadOffered.push_back(offeredJson[i].asString());
+			}
+		}
+	}
+
+	{
 		const Json::Value &guiJson = root["gui"];
 		int scalingPct = guiJson.get("scalingPct", gui.scalingPct).asInt();
 		if (scalingPct >= gui.SCALING_MIN && scalingPct < gui.SCALING_MAX) {
@@ -1172,6 +1185,10 @@ Json::Value Settings::ToJson(void)
 				cfgJson["dllName"] = cfg.dllName.c_str();
 			}
 		}
+		Json::Value &jOffered = root["phoneAutoloadOffered"];
+		jOffered.resize(0);
+		for (unsigned int k=0; k<phoneAutoloadOffered.size(); k++)
+			jOffered[k] = phoneAutoloadOffered[k];
 	}
 
 	{

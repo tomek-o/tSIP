@@ -46,6 +46,7 @@ PhoneInterface::CallbackAnswer PhoneInterface::callbackAnswer = NULL;
 PhoneInterface::CallbackHangup PhoneInterface::callbackHangup = NULL;
 PhoneInterface::CallbackRunScriptContext PhoneInterface::callbackRunScriptContext = NULL;
 TPopupMenu* PhoneInterface::trayPopupMenu = NULL;
+TPageControl* PhoneInterface::mainPageControl = NULL;
 
 namespace
 {
@@ -88,6 +89,36 @@ public:
 		}
 	}
 } trayEventsHandler;
+
+/** Page of the main window owned by plugin: its single child window (created by plugin) fills the page */
+class TPluginTabSheet : public TTabSheet
+{
+	typedef TTabSheet inherited;
+public:
+	__fastcall TPluginTabSheet(TComponent *Owner): TTabSheet(Owner)
+	{}
+	void FitChild(void)
+	{
+		if (!HandleAllocated())
+			return;
+		HWND child = GetWindow(Handle, GW_CHILD);
+		if (child)
+			SetWindowPos(child, NULL, 0, 0, ClientWidth, ClientHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+	}
+protected:
+	void __fastcall WMSize(TWMSize &Message)
+	{
+		inherited::Dispatch(&Message);
+		FitChild();
+	}
+BEGIN_MESSAGE_MAP
+	VCL_MESSAGE_HANDLER(WM_SIZE, TWMSize, WMSize)
+END_MESSAGE_MAP(TTabSheet)
+};
+
+int nextMainPageId = 1;
+std::map<TTabSheet*, int> mainPageIds;	///< page -> page id, main thread only
+TTabSheet *lastActiveMainPage = NULL;
 
 PhoneInterface::CallbackRunScript cbRunScript = NULL;
 
@@ -596,11 +627,17 @@ enum PhoneInterface::E_LIB_STATUS PhoneInterface::VerifyDll(AnsiString filename,
 	// plugin code (tSipPluginInit) is not called here
 	if (GetProcAddress(hInstance, TSIP_PLUGIN_INIT_NAME))
 	{
+		// optional constant export, see tSIP_plugin_v2.h
+		bool autoload = false;
+		pfTSipPluginAutoload autoloadFn = (pfTSipPluginAutoload)GetProcAddress(hInstance, TSIP_PLUGIN_AUTOLOAD_NAME);
+		if (autoloadFn)
+			autoload = autoloadFn() != 0;
 		FreeLibrary(hInstance);
 		dllinfo->name = filename;
 		dllinfo->file_version = GetFileVer(dllinfo->name);
 		dllinfo->ver.majorVersion = 2;
 		dllinfo->ver.minorVersion = 0;
+		dllinfo->autoload = autoload;
 		return E_OK;
 	}
 
@@ -638,6 +675,16 @@ void PhoneInterface::AddDll(const struct DllInfo &dllinfo)
 {
 	LOG("Adding %s\n", dllinfo.name.c_str());
 	dlls.push_back(dllinfo);
+}
+
+void PhoneInterface::GetAutoloadDlls(std::vector<AnsiString> &names)
+{
+	names.clear();
+	for (size_t i = 0; i < dlls.size(); i++)
+	{
+		if (dlls[i].autoload)
+			names.push_back(dlls[i].name);
+	}
 }
 
 void __stdcall PhoneInterface::OnLog(void *cookie, const char *szText)
@@ -1060,12 +1107,22 @@ void PhoneInterface::NotifyEventV2(const char* type, const Json::Value &jv)
 	}
 }
 
+void PhoneInterface::UpdatePresenceV2(int accountId, bool active, bool open, const AnsiString &note)
+{
+	Json::Value jv(Json::objectValue);
+	jv["accountId"] = accountId;
+	jv["active"] = active;
+	jv["open"] = open;
+	jv["note"] = ::AnsiToUtf8(note).c_str();
+	NotifyEventV2("presence", jv);
+}
+
 void PhoneInterface::UpdateCallStateV2(const CallInfoV2 &info)
 {
 	NotifyEventV2("call_state", CallInfoToJson(info));
 }
 
-int PhoneInterface::ExecuteInvoke(AnsiString method, AnsiString jsonParams, AnsiString &jsonResult)
+int PhoneInterface::ExecuteInvoke(void *cookie, AnsiString method, AnsiString jsonParams, AnsiString &jsonResult)
 {
 	assert(GetCurrentThreadId() == mainThreadId);
 
@@ -1107,6 +1164,50 @@ int PhoneInterface::ExecuteInvoke(AnsiString method, AnsiString jsonParams, Ansi
 			else if (returnText != "")
 			{
 				result["return"] = ::AnsiToUtf8(returnText).c_str();
+			}
+		}
+		else if (method == "AddMainPage" || method == "RemoveMainPage" || method == "SelectMainPage")
+		{
+			PhoneInterface *dev = NULL;
+			{
+				ScopedLock<Mutex> lock(mutexValidInstances);
+				if (IsValidInstance(cookie))
+					dev = reinterpret_cast<PhoneInterface*>(cookie);
+			}
+			if (dev == NULL)
+				return TSIP_ERR_INVALID_ARG;
+			if (method == "AddMainPage")
+			{
+				if (!params["caption"].isString())
+					return TSIP_ERR_INVALID_ARG;
+				AnsiString caption = ::Utf8ToAnsi(params["caption"].asString().c_str());
+				int pageId = 0;
+				TTabSheet *sheet = NULL;
+				status = dev->AddMainPage(caption, pageId, sheet);
+				if (status == TSIP_OK)
+				{
+					result["pageId"] = pageId;
+					result["hwnd"] = Json::Value(static_cast<unsigned int>(reinterpret_cast<UINT_PTR>(sheet->Handle)));
+					result["width"] = sheet->ClientWidth;
+					result["height"] = sheet->ClientHeight;
+				}
+			}
+			else if (!params["pageId"].isInt())
+			{
+				return TSIP_ERR_INVALID_ARG;
+			}
+			else if (method == "RemoveMainPage")
+			{
+				status = dev->RemoveMainPage(params["pageId"].asInt());
+			}
+			else
+			{
+				std::map<int, TTabSheet*>::iterator it = dev->mainPages.find(params["pageId"].asInt());
+				if (it == dev->mainPages.end() || mainPageControl == NULL)
+					return TSIP_ERR_INVALID_ARG;
+				mainPageControl->ActivePage = it->second;
+				if (mainPageControl->OnChange)
+					mainPageControl->OnChange(mainPageControl);
 			}
 		}
 		else if (method == "GetAppInfo")
@@ -1292,7 +1393,7 @@ int __stdcall PhoneInterface::OnInvokeV2(void *cookie, const char *method, const
 
 	if (GetCurrentThreadId() == mainThreadId)
 	{
-		status = ExecuteInvoke(asMethod, asParams, result);
+		status = ExecuteInvoke(cookie, asMethod, asParams, result);
 	}
 	else
 	{
@@ -1490,6 +1591,121 @@ void* __stdcall PhoneInterface::OnAddTrayMenuItem(void *cookie, void* parent, co
 	return NULL;
 }
 
+int PhoneInterface::AddMainPage(const AnsiString &caption, int &pageId, TTabSheet *&sheet)
+{
+	enum { MAX_PAGES_PER_PLUGIN = 8 };
+	if (mainPageControl == NULL)
+		return TSIP_ERR_NOT_AVAILABLE;
+	if (static_cast<int>(mainPages.size()) >= MAX_PAGES_PER_PLUGIN)
+		return TSIP_ERR_GENERIC;
+	TPluginTabSheet *page = new TPluginTabSheet(mainPageControl);
+	page->Caption = caption;
+	page->PageControl = mainPageControl;
+	page->HandleNeeded();
+	pageId = nextMainPageId++;
+	mainPages[pageId] = page;
+	mainPageIds[page] = pageId;
+	sheet = page;
+	return TSIP_OK;
+}
+
+int PhoneInterface::RemoveMainPage(int pageId)
+{
+	std::map<int, TTabSheet*>::iterator it = mainPages.find(pageId);
+	if (it == mainPages.end())
+		return TSIP_ERR_INVALID_ARG;
+	TTabSheet *page = it->second;
+	mainPages.erase(it);
+	mainPageIds.erase(page);
+	if (lastActiveMainPage == page)
+		lastActiveMainPage = NULL;
+	if (mainPageControl)	// otherwise the page is already destroyed together with the page control
+	{
+		delete page;
+		if (mainPageControl->OnChange)
+			mainPageControl->OnChange(mainPageControl);
+	}
+	return TSIP_OK;
+}
+
+void PhoneInterface::RemoveMainPages(void)
+{
+	while (!mainPages.empty())
+	{
+		RemoveMainPage(mainPages.begin()->first);
+	}
+}
+
+void PhoneInterface::OnMainPageChanged(void)
+{
+	if (mainPageControl == NULL)
+		return;
+	TTabSheet *active = mainPageControl->ActivePage;
+	if (active == lastActiveMainPage)
+		return;
+	TTabSheet *previous = lastActiveMainPage;
+	lastActiveMainPage = active;
+	std::map<TTabSheet*, int>::iterator it = mainPageIds.find(previous);
+	if (previous && it != mainPageIds.end())
+	{
+		Json::Value jv(Json::objectValue);
+		jv["pageId"] = it->second;
+		jv["visible"] = false;
+		NotifyEventV2("main_page", jv);
+	}
+	it = mainPageIds.find(active);
+	if (active && it != mainPageIds.end())
+	{
+		static_cast<TPluginTabSheet*>(active)->FitChild();
+		Json::Value jv(Json::objectValue);
+		jv["pageId"] = it->second;
+		jv["visible"] = true;
+		NotifyEventV2("main_page", jv);
+	}
+}
+
+void* __stdcall PhoneInterface::OnAddMainPage(void *cookie, const char* caption)
+{
+	if (GetCurrentThreadId() != mainThreadId)
+	{
+		LOG("Plugin AddMainPage error: must be called from GUI/main thread, e.g. inside of Connect()!\n");
+		return NULL;
+	}
+	{
+		ScopedLock<Mutex> lock(mutexValidInstances);
+		if (!IsValidInstance(cookie))
+			return NULL;
+	}
+	PhoneInterface *dev = reinterpret_cast<PhoneInterface*>(cookie);
+	int pageId = 0;
+	TTabSheet *sheet = NULL;
+	if (dev->AddMainPage(caption ? caption : "", pageId, sheet) != TSIP_OK)
+		return NULL;
+	return sheet->Handle;
+}
+
+int __stdcall PhoneInterface::OnRemoveMainPage(void *cookie, void* hwnd)
+{
+	if (GetCurrentThreadId() != mainThreadId)
+	{
+		LOG("Plugin RemoveMainPage error: must be called from GUI/main thread!\n");
+		return -1;
+	}
+	{
+		ScopedLock<Mutex> lock(mutexValidInstances);
+		if (!IsValidInstance(cookie))
+			return -1;
+	}
+	PhoneInterface *dev = reinterpret_cast<PhoneInterface*>(cookie);
+	std::map<int, TTabSheet*>::iterator it;
+	for (it = dev->mainPages.begin(); it != dev->mainPages.end(); ++it)
+	{
+		if (it->second->HandleAllocated() && it->second->Handle == static_cast<HWND>(hwnd))
+			return (dev->RemoveMainPage(it->first) == TSIP_OK) ? 0 : -1;
+	}
+	return -1;
+}
+
 PhoneInterface::PhoneInterface(AnsiString asDllName):
 	hInstance(NULL),
 	filename(asDllName),
@@ -1575,6 +1791,7 @@ int PhoneInterface::Disconnect(void) {
 			if (stopEventV2)
 				ResetEvent(stopEventV2);	// plugin may be started again
 		}
+		RemoveMainPages();	// plugin should have removed its pages, but its threads / windows are gone now
 		return status;
 	}
 	if (dllDisconnect)
@@ -1588,6 +1805,7 @@ int PhoneInterface::Disconnect(void) {
 		int status = dllDisconnect();
 		if (stopEventV2)
 			ResetEvent(stopEventV2);	// plugin may be connected again
+		RemoveMainPages();
 		return status;
 	}
 	return 0;
@@ -1614,6 +1832,7 @@ PhoneInterface::~PhoneInterface()
 	{
 		pluginApiV2.Shutdown();
 	}
+	RemoveMainPages();	// before the code of plugin (window procedures of its windows) is unloaded
 	if (hInstance)
 		FreeLibrary(hInstance);
 	if (stopEventV2)
@@ -1761,6 +1980,17 @@ int PhoneInterface::Load(void)
 		dllSetCallbackSetKeepForeground(&OnSetKeepForeground);
 	}
 
+	pfSetCallbackAddMainPage dllSetCallbackAddMainPage = (pfSetCallbackAddMainPage)GetProcAddress(hInstance, "SetCallbackAddMainPage");
+	if (dllSetCallbackAddMainPage)
+	{
+		dllSetCallbackAddMainPage(&OnAddMainPage);
+	}
+	pfSetCallbackRemoveMainPage dllSetCallbackRemoveMainPage = (pfSetCallbackRemoveMainPage)GetProcAddress(hInstance, "SetCallbackRemoveMainPage");
+	if (dllSetCallbackRemoveMainPage)
+	{
+		dllSetCallbackRemoveMainPage(&OnRemoveMainPage);
+	}
+
 	GetSettings(&settings);
 
 	return 0;
@@ -1832,7 +2062,7 @@ bool PhoneInterface::PollOne(void)
 			req->Release();
 			break;
 		}
-		int status = ExecuteInvoke(req->method, req->params, req->result);
+		int status = ExecuteInvoke(event.cookie, req->method, req->params, req->result);
 		req->Complete(status);
 		req->Release();
 		break;

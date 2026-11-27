@@ -9,6 +9,7 @@
 #include "ScriptContext.h"
 #include <System.hpp>
 #include <Menus.hpp>
+#include <ComCtrls.hpp>
 #include <vector>
 #include <map>
 #include <list>
@@ -26,6 +27,9 @@ struct DllInfo
 	AnsiString name;
 	AnsiString description;
 	AnsiString file_version;			///< file version (as reported by OS)
+	bool autoload;						///< v2 plugin requests autoload (see TSIP_PLUGIN_AUTOLOAD_NAME)
+	DllInfo(void): autoload(false)
+	{}
 	struct S_PHONE_DLL_INTERFACE ver;
 };
 
@@ -57,6 +61,11 @@ private:
 	/** \brief Add dll to list
 	*/
 	static void AddDll(const struct DllInfo &dllinfo);
+
+public:
+	/** \brief Names of enumerated plugins that request autoload */
+	static void GetAutoloadDlls(std::vector<AnsiString> &names);
+private:
 
 	static std::map<AnsiString, class PhoneInterface*> instances;
 
@@ -120,7 +129,13 @@ private:
 	int LoadV2(pfTSipPluginInit init);
 
 	S_PHONE_SETTINGS settings;
-	std::list<TMenuItem*> trayMenuItems;	
+	std::list<TMenuItem*> trayMenuItems;
+	std::map<int, TTabSheet*> mainPages;	///< pages of the main window owned by plugin (key: page id)
+	/** \brief Create page for plugin (main thread); returns TSIP_OK or TSIP_ERR_* */
+	int AddMainPage(const AnsiString &caption, int &pageId, TTabSheet *&sheet);
+	/** \brief Remove page (main thread); returns TSIP_OK or TSIP_ERR_* */
+	int RemoveMainPage(int pageId);
+	void RemoveMainPages(void);	
 
 	// CALLBACKS DEFINITIONS
 	typedef void (__closure *CallbackConnect)(int state, const char *szMsgText);
@@ -159,6 +174,10 @@ public:
 		v2 plugins get "registration" event
 	*/
 	static void UpdateRegistrationState(int accountId, Callback::reg_state_e state);
+	/** \brief Presence published by the user (PUBLISH window) was requested / withdrawn: event "presence" (v2)
+		\param note ANSI text
+	*/
+	static void UpdatePresenceV2(int accountId, bool active, bool open, const AnsiString &note);
 
 	static void UpdateCallState(int state, const char* display);
 
@@ -229,7 +248,7 @@ public:
 	static CallbackHangup callbackHangup;
 
 	/** \brief Execute plugin v2 Invoke() request - main thread only */
-	static int ExecuteInvoke(AnsiString method, AnsiString jsonParams, AnsiString &jsonResult);
+	static int ExecuteInvoke(void *cookie, AnsiString method, AnsiString jsonParams, AnsiString &jsonResult);
 
 	// plugin interface v2 host functions
 	static void __stdcall OnLogV2(void *cookie, const char *text);
@@ -264,6 +283,10 @@ public:
 	/** \brief Called (main thread) when set of plugins suspending keep-foreground changes; allowed = no plugin suspends it */
 	static CallbackSetKeepForeground callbackSetKeepForeground;
 	static TPopupMenu *trayPopupMenu;
+	/** \brief Page control of the main window, where plugins add their pages (set by main form) */
+	static TPageControl *mainPageControl;
+	/** \brief Call (main thread) when active page of mainPageControl changes: plugins get "main_page" event (v2) */
+	static void OnMainPageChanged(void);
 
 	// dll callbacks
 	static void __stdcall OnLog(void *cookie, const char *szText);                   ///< called to generate log in parent application
@@ -283,6 +306,8 @@ public:
 	static int __stdcall OnRunScriptAsync(void *cookie, const char* script);
 	static int __stdcall OnSetAppStatus(void *cookie, const char* id, int priority, const char* text);
 	static int __stdcall OnSetKeepForeground(void *cookie, int state);
+	static void* __stdcall OnAddMainPage(void *cookie, const char* caption);
+	static int __stdcall OnRemoveMainPage(void *cookie, void* hwnd);
 	
 	static void Poll(void);
 	/** \brief Process single queued plugin event

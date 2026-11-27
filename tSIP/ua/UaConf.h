@@ -690,6 +690,9 @@ public:
 	bool autoAnswer;
 	/// last presence note published with PUBLISH (restored on restart)
 	std::string publishNote;
+	/// last published status (true: open) and ids of the accounts it was published to: published again after restart
+	bool publishOpen;
+	std::vector<int> publishAccounts;
 	int autoAnswerCode;
 	std::string autoAnswerReason;
 	unsigned int autoAnswerDelayMin;
@@ -810,6 +813,7 @@ public:
 		aec(AEC_NONE),
 		noIpBind(false),
 		autoAnswer(false),
+		publishOpen(true),
 		autoAnswerCode(200),
 		autoAnswerReason("OK"),
 		autoAnswerDelayMin(0),

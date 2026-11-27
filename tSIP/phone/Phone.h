@@ -242,6 +242,19 @@ typedef int (__stdcall *CALLBACK_SET_APP_STATUS)(void *cookie, const char* id, i
 	\return 0 on success
 */
 typedef int (__stdcall *CALLBACK_SET_KEEP_FOREGROUND)(void *cookie, int state);
+/** \brief Add own page (tab) to the main window of the application; the page is owned by plugin - plugin puts its GUI there
+	\param caption text on the tab (ANSI)
+	\return window handle (HWND) of the page, to be used as parent of plugin's window; NULL on error.
+	Plugin creates single child window (WS_CHILD) with this parent; application keeps its size equal to the size of the page.
+	Has to be called from GUI thread (e.g. from Connect()) and the window has to be created from GUI thread too.
+	Pages not removed by plugin are removed by application when plugin is disconnected (after Disconnect() returns).
+*/
+typedef void* (__stdcall *CALLBACK_ADD_MAIN_PAGE)(void *cookie, const char* caption);
+/** \brief Remove page added by CALLBACK_ADD_MAIN_PAGE (the page window and its child windows are destroyed)
+	\param hwnd value returned by CALLBACK_ADD_MAIN_PAGE
+	\return 0 on success
+*/
+typedef int (__stdcall *CALLBACK_REMOVE_MAIN_PAGE)(void *cookie, void* hwnd);
 ///////////////////////////////////////////////////////////////////////////////
 // EXPORTED/IMPORTED FUNCTION SET
 ///////////////////////////////////////////////////////////////////////////////
@@ -332,6 +345,12 @@ DECLARE_FN(void, SetAddTrayMenuItemCallback, CALLBACK_ADD_TRAY_MENU_ITEM lpFn);
 DECLARE_FN(void, SetCallbackSetAppStatus, CALLBACK_SET_APP_STATUS lpFn);
 
 DECLARE_FN(void, SetCallbackSetKeepForeground, CALLBACK_SET_KEEP_FOREGROUND lpFn);
+
+/** \note Main window pages may be added only from GUI thread context, e.g. from Connect() function
+*/
+DECLARE_FN(void, SetCallbackAddMainPage, CALLBACK_ADD_MAIN_PAGE lpFn);
+
+DECLARE_FN(void, SetCallbackRemoveMainPage, CALLBACK_REMOVE_MAIN_PAGE lpFn);
 
 /** \brief Called on audio device error (e.g. end of wave file)
 */

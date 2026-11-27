@@ -46,9 +46,11 @@ object frmPublish: TfrmPublish
     ItemIndex = 0
     TabOrder = 0
     Text = 'Open (available)'
+    OnChange = cbStatusChange
     Items.Strings = (
       'Open (available)'
-      'Closed')
+      'Closed'
+      'Unpublish (remove presence)')
   end
   object cbTarget: TComboBox
     Left = 70

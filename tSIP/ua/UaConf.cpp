@@ -238,6 +238,19 @@ void UaConf::fromJson(const Json::Value& uaConfJson, const struct SettingsAppVer
 	uaConfJson.getBool("logMessagesOnlyFirstLine", logMessagesOnlyFirstLine);
 	uaConfJson.getString("localAddress", netLocal);
 	uaConfJson.getString("publishNote", publishNote);
+	uaConfJson.getBool("publishOpen", publishOpen);
+	{
+		const Json::Value &jv = uaConfJson["publishAccounts"];
+		if (jv.type() == Json::arrayValue)
+		{
+			publishAccounts.clear();
+			for (unsigned int i = 0; i < jv.size(); i++)
+			{
+				if (jv[i].isInt())
+					publishAccounts.push_back(jv[i].asInt());
+			}
+		}
+	}
 	uaConfJson.getString("ifName", netIfName);
 	uaConfJson.getBool("noIpBind", noIpBind);
 
@@ -443,6 +456,13 @@ void UaConf::toJson(Json::Value& uaConfJson) const
 
 	uaConfJson["autoAnswer"] = autoAnswer;
 	uaConfJson["publishNote"] = publishNote;
+	uaConfJson["publishOpen"] = publishOpen;
+	{
+		Json::Value &jv = uaConfJson["publishAccounts"];
+		jv = Json::Value(Json::arrayValue);
+		for (unsigned int i = 0; i < publishAccounts.size(); i++)
+			jv.append(publishAccounts[i]);
+	}
 	uaConfJson["autoAnswerCode"] = autoAnswerCode;
 	uaConfJson["autoAnswerReason"] = autoAnswerReason;
 	uaConfJson["autoAnswerDelayMin"] = autoAnswerDelayMin;

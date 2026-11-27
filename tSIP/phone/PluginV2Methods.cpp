@@ -20,6 +20,7 @@
 #include "Log.h"
 #include "UaMain.h"
 #include "UaCustomRequests.h"
+#include "UaPublish.h"
 #include "common/Utilities.h"
 #include <json/json.h>
 #include <SysUtils.hpp>
@@ -288,13 +289,35 @@ int StartRecording(const Json::Value &params, Json::Value &result)
 	return TSIP_OK;
 }
 
-/** params: target (required), text (required, UTF-8)
+/** params: accountId (optional) -> {"accountId", "active", "open", "note"}
+	Presence published by the user (PUBLISH window): active = false when nothing is published
+	(open = true, note empty then)
+*/
+int GetPresence(const Json::Value &params, Json::Value &result)
+{
+	int accountId;
+	if (!GetOptionalAccountId(params, result, accountId))
+		return TSIP_ERR_INVALID_ARG;
+	UaPublish::Presence p;
+	const bool known = UaPublish::Get(accountId, p) && p.active;
+	result["accountId"] = accountId;
+	result["active"] = known;
+	result["open"] = known ? p.open : true;
+	result["note"] = known ? ::AnsiToUtf8(p.note.c_str()).c_str() : "";
+	return TSIP_OK;
+}
+
+/** params: target (required), text (required, UTF-8), open (optional, default false)
 	Message is sent through message window (visible to user), result is not awaited.
+	open = true: text is optional, the message window of the target is only opened (text, if given,
+	is put in the input field) and nothing is sent - same as "Message..." in the contacts list.
 */
 int SendSimpleMessage(const Json::Value &params, Json::Value &result)
 {
+	const bool open = params.get("open", false).asBool();
 	if (!params["target"].isString() || params["target"].asString().empty() ||
-		!params["text"].isString() || params["text"].asString().empty())
+		(!open && (!params["text"].isString() || params["text"].asString().empty())) ||
+		(open && params.isMember("text") && !params["text"].isString()))
 	{
 		return TSIP_ERR_INVALID_ARG;
 	}
@@ -307,7 +330,7 @@ int SendSimpleMessage(const Json::Value &params, Json::Value &result)
 	if (!GetOptionalAccountId(params, result, accountId))
 		return TSIP_ERR_INVALID_ARG;
 	SIMPLE_Messages::Send(::Utf8ToAnsi(params["target"].asString().c_str()),
-		::Utf8ToAnsi(params["text"].asString().c_str()), true, accountId);
+		::Utf8ToAnsi(params.get("text", "").asString().c_str()), !open, accountId);
 	return TSIP_OK;
 }
 
@@ -1032,6 +1055,8 @@ int PluginV2Methods::Execute(const AnsiString &method, const Json::Value &params
 		return StartRecording(params, result);
 	if (method == "SendMessage")
 		return SendSimpleMessage(params, result);
+	if (method == "GetPresence")
+		return GetPresence(params, result);
 	if (method == "SetCurrentAccount")
 		return SetCurrentAccount(params, result);
 	if (method == "GetMessages")

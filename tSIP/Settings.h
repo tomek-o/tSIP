@@ -320,6 +320,8 @@ public:
 	} Scripts;
 
 	std::list<PhoneConf> phoneConf;
+	/** Plugins (lower case DLL names) already offered autoload: enabled once, later disabling by the user is respected */
+	std::vector<std::string> phoneAutoloadOffered;
 
 	UaConf uaConf;
 	/** Current (last used) account - used by default for outgoing calls,

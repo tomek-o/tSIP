@@ -295,6 +295,7 @@ private:
 	void UpdateSize(void);
 	void UpdateDialpad(void);
 	void FocusCbCallUri(void);
+	void ApplyPluginAutoload(void);
 	void ShowCallOnLineButton(const Call &call);
 	void ClearLineButton(int btnId);
 	void UpdateMainCallDisplay(void);
