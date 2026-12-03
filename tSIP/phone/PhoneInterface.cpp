@@ -45,6 +45,7 @@ PhoneInterface::CallbackMakeCall PhoneInterface::callbackMakeCall = NULL;
 PhoneInterface::CallbackAnswer PhoneInterface::callbackAnswer = NULL;
 PhoneInterface::CallbackHangup PhoneInterface::callbackHangup = NULL;
 PhoneInterface::CallbackRunScriptContext PhoneInterface::callbackRunScriptContext = NULL;
+PhoneInterface::CallbackResolvedName PhoneInterface::callbackResolvedName = NULL;
 TPopupMenu* PhoneInterface::trayPopupMenu = NULL;
 TPageControl* PhoneInterface::mainPageControl = NULL;
 
@@ -64,6 +65,17 @@ struct TrayMenuItemEntry
 };
 
 std::map<TMenuItem*, struct TrayMenuItemEntry> trayMenuItemsMap;
+
+/** \brief Pending "resolve_name" request (plugin interface v2); accessed from main thread only */
+struct NameRequest
+{
+	unsigned int callUid;
+	void *plugin;		///< PhoneInterface that received the request
+	int priority;
+	AnsiString source;
+};
+std::map<int, NameRequest> nameRequests;	///< key: requestId
+int nameRequestIdCounter = 0;
 
 class TrayEventsHandler
 {
@@ -1036,6 +1048,22 @@ int PhoneInterface::LoadV2(pfTSipPluginInit init)
 	{
 		const char* meta = pluginApiV2.GetMetadata();
 		LOG("Plugin %s uses interface v2, metadata: %s\n", filename.c_str(), meta ? meta : "");
+		Json::Value jmeta;
+		Json::Reader reader;
+		if (meta && reader.parse(meta, jmeta) && jmeta.isObject())
+		{
+			const Json::Value &caps = jmeta["capabilities"];
+			if (caps.isObject() && caps["nameProvider"].isObject())
+			{
+				const Json::Value &np = caps["nameProvider"];
+				nameProviderV2 = true;
+				if (np["priority"].isInt())
+					nameProviderPriorityV2 = np["priority"].asInt();
+				if (jmeta["name"].isString())
+					nameProviderNameV2 = ::Utf8ToAnsi(jmeta["name"].asString().c_str());
+				LOG("Plugin %s is name provider, priority %d\n", filename.c_str(), nameProviderPriorityV2);
+			}
+		}
 	}
 	else
 	{
@@ -1068,6 +1096,8 @@ Json::Value CallInfoToJson(const PhoneInterface::CallInfoV2 &info)
 		jv["incoming"] = info.incoming;
 		jv["peer"] = info.peerUri.c_str();
 		jv["peerName"] = info.peerName.c_str();
+		if (info.resolvedName != "")
+			jv["resolvedName"] = info.resolvedName.c_str();
 		jv["accountId"] = info.accountId;
 	}
 	return jv;
@@ -1120,6 +1150,62 @@ void PhoneInterface::UpdatePresenceV2(int accountId, bool active, bool open, con
 void PhoneInterface::UpdateCallStateV2(const CallInfoV2 &info)
 {
 	NotifyEventV2("call_state", CallInfoToJson(info));
+}
+
+void PhoneInterface::ResolveCallNameV2(unsigned int callUid, bool incoming, const AnsiString &number, const AnsiString &uri, const AnsiString &peerName)
+{
+	assert(GetCurrentThreadId() == mainThreadId);
+	std::vector<PhoneInterface*> targets;
+	{
+		ScopedLock<Mutex> lock(mutexInstances);
+		std::map<AnsiString, class PhoneInterface*>::iterator itinst;
+		for (itinst = instances.begin(); itinst != instances.end(); ++itinst)
+		{
+			PhoneInterface *dev = itinst->second;
+			if (dev->isV2 && dev->nameProviderV2 && TSIP_PLUGIN_HAS(&dev->pluginApiV2, OnEvent) && dev->pluginApiV2.OnEvent)
+				targets.push_back(dev);
+		}
+	}
+	for (unsigned int i = 0; i < targets.size(); i++)
+	{
+		PhoneInterface *dev = targets[i];
+		{
+			// an earlier plugin's OnEvent may have unloaded this one
+			ScopedLock<Mutex> lock(mutexValidInstances);
+			if (!IsValidInstance(dev))
+				continue;
+		}
+		int requestId = ++nameRequestIdCounter;
+		if (requestId <= 0)
+			requestId = nameRequestIdCounter = 1;
+		NameRequest &req = nameRequests[requestId];
+		req.callUid = callUid;
+		req.plugin = dev;
+		req.priority = dev->nameProviderPriorityV2;
+		req.source = dev->nameProviderNameV2 != "" ? dev->nameProviderNameV2 : ExtractFileName(dev->filename);
+
+		Json::Value jv(Json::objectValue);
+		jv["requestId"] = requestId;
+		jv["uid"] = callUid;
+		jv["incoming"] = incoming;
+		jv["number"] = ::AnsiToUtf8(number).c_str();
+		jv["uri"] = ::AnsiToUtf8(uri).c_str();
+		jv["peerName"] = PluginV2Methods::PeerNameToUtf8(peerName).c_str();
+		AnsiString json = JsonToString(jv);
+		if (dev->pluginApiV2.OnEvent)
+			dev->pluginApiV2.OnEvent("resolve_name", json.c_str());
+	}
+}
+
+void PhoneInterface::CancelNameRequestsV2(unsigned int callUid)
+{
+	for (std::map<int, NameRequest>::iterator it = nameRequests.begin(); it != nameRequests.end(); )
+	{
+		if (it->second.callUid == callUid)
+			nameRequests.erase(it++);
+		else
+			++it;
+	}
 }
 
 int PhoneInterface::ExecuteInvoke(void *cookie, AnsiString method, AnsiString jsonParams, AnsiString &jsonResult)
@@ -1208,6 +1294,28 @@ int PhoneInterface::ExecuteInvoke(void *cookie, AnsiString method, AnsiString js
 				mainPageControl->ActivePage = it->second;
 				if (mainPageControl->OnChange)
 					mainPageControl->OnChange(mainPageControl);
+			}
+		}
+		else if (method == "SetResolvedName")
+		{
+			if (!params["requestId"].isInt())
+				return TSIP_ERR_INVALID_ARG;
+			std::map<int, NameRequest>::iterator it = nameRequests.find(params["requestId"].asInt());
+			if (it == nameRequests.end() || it->second.plugin != cookie)
+			{
+				// unknown, already answered, call already closed or request sent to another plugin
+				return TSIP_ERR_NOT_AVAILABLE;
+			}
+			NameRequest req = it->second;
+			nameRequests.erase(it);		// single answer per request
+			bool found = params.get("found", true).asBool();
+			if (found)
+			{
+				if (!params["name"].isString())
+					return TSIP_ERR_INVALID_ARG;
+				AnsiString name = ::Utf8ToAnsi(params["name"].asString().c_str()).Trim();
+				if (name != "" && callbackResolvedName)
+					callbackResolvedName(req.callUid, name, req.priority, req.source);
 			}
 		}
 		else if (method == "GetAppInfo")
@@ -1740,7 +1848,9 @@ PhoneInterface::PhoneInterface(AnsiString asDllName):
 	dllSetRunScriptAsyncCallback(NULL),
 	dllSetAddTrayMenuItemCallback(NULL),
 	isV2(false),
-	stopEventV2(NULL)
+	stopEventV2(NULL),
+	nameProviderV2(false),
+	nameProviderPriorityV2(10)
 {
 	memset(&hostApiV2, 0, sizeof(hostApiV2));
 	memset(&pluginApiV2, 0, sizeof(pluginApiV2));
@@ -1817,6 +1927,14 @@ PhoneInterface::~PhoneInterface()
 		// first: callbacks from plugin threads see instance as invalid from now on
 		ScopedLock<Mutex> lock(mutexValidInstances);
 		validInstances.erase(this);
+	}
+	// answers from this plugin are not expected anymore
+	for (std::map<int, NameRequest>::iterator it = nameRequests.begin(); it != nameRequests.end(); )
+	{
+		if (it->second.plugin == this)
+			nameRequests.erase(it++);
+		else
+			++it;
 	}
 	ScopedLock<Mutex> lock(mutexInstances);
 	std::map<AnsiString, class PhoneInterface*>::iterator it = instances.find(LowerCase(filename));

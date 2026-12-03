@@ -269,6 +269,12 @@ private:
 	int RunScript(int srcType, int srcId, AnsiString script, bool &breakRequest, bool &handled);
 	// plugin interface v2 Invoke() handlers (main thread)
 	void OnPluginGetCalls(PhoneInterface::CallInfoV2List &calls);
+	void OnPluginResolvedName(unsigned int callUid, AnsiString name, int priority, AnsiString source);
+	/** \brief Name shown for the call: phonebook (priority 100), resolved name (name provider)
+		or SIP display name (priority 0) - highest priority non-empty one */
+	AnsiString GetCallDisplayName(const Call &call);
+	/** \brief Ask name providers (plugins) for the name of the call peer */
+	void ResolveCallName(const Call &call);
 	int OnPluginMakeCall(AnsiString target, AnsiString extraHeaderLines, unsigned int &callUid, int accountId);
 	int OnPluginAnswer(unsigned int callUid);
 	int OnPluginHangup(unsigned int callUid, int sipCode, AnsiString reason);

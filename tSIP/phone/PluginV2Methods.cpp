@@ -106,7 +106,8 @@ int GetHistory(const Json::Value &params, Json::Value &result)
 		if (needle != "" &&
 			!Matches(entry.uri, needle) && !Matches(entry.paiUri, needle) &&
 			!Matches(entry.peerName, needle) && !Matches(entry.paiPeerName, needle) &&
-			!Matches(entry.contactName, needle) && !Matches(entry.paiContactName, needle))
+			!Matches(entry.contactName, needle) && !Matches(entry.paiContactName, needle) &&
+			!Matches(entry.resolvedName, needle))
 		{
 			continue;
 		}
@@ -122,6 +123,8 @@ int GetHistory(const Json::Value &params, Json::Value &result)
 		jv["peerName"] = PluginV2Methods::PeerNameToUtf8(entry.peerName).c_str();
 		if (entry.contactName != "")
 			jv["contactName"] = ToUtf8(entry.contactName);
+		if (entry.resolvedName != "")
+			jv["resolvedName"] = ToUtf8(entry.resolvedName);
 		if (entry.paiUri != "")
 		{
 			jv["paiUri"] = ToUtf8(entry.paiUri);

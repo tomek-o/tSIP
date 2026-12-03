@@ -127,6 +127,10 @@ private:
 	struct TSIP_HOST_API hostApiV2;
 	struct TSIP_PLUGIN_API pluginApiV2;
 	int LoadV2(pfTSipPluginInit init);
+	/** \brief Plugin declared "capabilities":{"nameProvider":{...}} in its metadata */
+	bool nameProviderV2;
+	int nameProviderPriorityV2;	///< priority of names from this plugin (phonebook = 100, SIP display name = 0)
+	AnsiString nameProviderNameV2;	///< plugin name from metadata (or DLL name)
 
 	S_PHONE_SETTINGS settings;
 	std::list<TMenuItem*> trayMenuItems;
@@ -215,6 +219,7 @@ public:
 		bool incoming;
 		AnsiString peerUri;		///< UTF-8
 		AnsiString peerName;	///< UTF-8
+		AnsiString resolvedName;	///< UTF-8, name from name provider plugin (empty if not resolved)
 		int accountId;
 		CallInfoV2(void):
 			uid(0),
@@ -227,6 +232,26 @@ public:
 
 	/** \brief Notify v2 plugins about call state change ("call_state" event) */
 	static void UpdateCallStateV2(const CallInfoV2 &info);
+
+	/** \brief Send "resolve_name" event to v2 plugins that declared nameProvider capability - main thread
+		\details Plugin answers with Invoke("SetResolvedName") - directly from OnEvent (applied
+		before this function returns) or later from its thread.
+		\param callUid call to resolve name for
+		\param number number (user part of URI), ANSI
+		\param uri peer URI, ANSI
+		\param peerName SIP display name, as stored in call
+	*/
+	static void ResolveCallNameV2(unsigned int callUid, bool incoming, const AnsiString &number, const AnsiString &uri, const AnsiString &peerName);
+	/** \brief Forget pending name requests for the call (call closed) - main thread */
+	static void CancelNameRequestsV2(unsigned int callUid);
+
+	/** \brief Name resolved by plugin (SetResolvedName) - main thread
+		\param name ANSI
+		\param priority priority of the provider
+		\param source provider name, ANSI
+	*/
+	typedef void (__closure *CallbackResolvedName)(unsigned int callUid, AnsiString name, int priority, AnsiString source);
+	static CallbackResolvedName callbackResolvedName;
 
 	// Handlers for plugin v2 Invoke() methods implemented by application; called in main thread.
 	// Return TSIP_OK or TSIP_ERR_* code.

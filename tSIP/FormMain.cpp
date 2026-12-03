@@ -155,6 +155,7 @@ namespace {
 			info.incoming = call->incoming;
 			info.peerUri = ::AnsiToUtf8(call->getPeerUri());
 			info.peerName = PluginV2Methods::PeerNameToUtf8(call->getPeerName());
+			info.resolvedName = ::AnsiToUtf8(call->resolvedName);
 			info.accountId = call->accountId;
 		}
 		return info;
@@ -585,6 +586,8 @@ History::Entry MakeHistoryEntry(const Call &call)
 	entry.peerName = call.peerName.c_str();
 	entry.paiUri = call.paiPeerUri.c_str();
 	entry.paiPeerName = call.paiPeerName.c_str();
+	entry.resolvedName = call.resolvedName;
+	entry.resolvedNamePriority = call.resolvedNamePriority;
 	entry.incoming = call.incoming;
 	entry.codecName = call.codecName;
 	entry.rtp = call.rtpSummary;
@@ -1116,6 +1119,7 @@ void __fastcall TfrmMain::tmrStartupTimer(TObject *Sender)
 	PhoneInterface::callbackRedial = Redial;
 	PhoneInterface::callbackGetNumberDescription = OnGetNumberDescription;
 	PhoneInterface::callbackGetCalls = OnPluginGetCalls;
+	PhoneInterface::callbackResolvedName = OnPluginResolvedName;
 	PhoneInterface::callbackMakeCall = OnPluginMakeCall;
 	PhoneInterface::callbackAnswer = OnPluginAnswer;
 	PhoneInterface::callbackHangup = OnPluginHangup;
@@ -2150,6 +2154,11 @@ void TfrmMain::PollCallbackQueue(void)
 						}
 					}
 				}
+				if (!call->disconnecting)
+				{
+					// before notifier / history: names from providers' caches are applied immediately
+					ResolveCallName(*call);
+				}
 				lastContactEntry = contacts.GetEntry(CleanUri(call->getPeerUri()));
 				if (answered == false && muteRing == false && !call->disconnecting)
 				{
@@ -2221,6 +2230,11 @@ void TfrmMain::PollCallbackQueue(void)
 				else
 				{
 					secondPartyDesc = GetPeerName(cb.callerName);
+				}
+				if (call)
+				{
+					ResolveCallName(*call);
+					secondPartyDesc = GetCallDisplayName(*call);
 				}
 
 				if (Visible == false && appSettings.trayNotifier.showOnOutgoing)
@@ -2315,6 +2329,7 @@ void TfrmMain::PollCallbackQueue(void)
 				}
 				break;
 			case Callback::CALL_STATE_CLOSED: {
+				PhoneInterface::CancelNameRequestsV2(cb.callUid);
 				Call * call = Calls::FindByUid(cb.callUid);
 				if (call)
 				{
@@ -2401,16 +2416,7 @@ void TfrmMain::PollCallbackQueue(void)
 						if (call)
 						{
 							AnsiString party = GetClip(call->getPeerUri(), appSettings.Display.bUserOnlyClip);
-							AnsiString desc;
-							Contacts::Entry *entry = contacts.GetEntry(CleanUri(call->getPeerUri()));
-							if (entry)
-							{
-								desc = entry->description;
-							}
-							else
-							{
-								desc = call->getPeerName();
-							}
+							AnsiString desc = GetCallDisplayName(*call);
 							ShowTrayNotifier(call->uid, desc, party, call->incoming);
 						}
 					}
@@ -3068,6 +3074,55 @@ void TfrmMain::OnHttpQuery(AnsiString target, AnsiString sipName)
 	url = StringReplace(url, "[sip_name]", HttpQueryUrlEncode(sipNameUtf8), flags);
 	url = StringReplace(url, "[phonebook_name]", HttpQueryUrlEncode(phonebookNameUtf8), flags);
 	ShellExecute(NULL, "open", url.c_str(), NULL, NULL, SW_SHOWNORMAL);
+}
+
+AnsiString TfrmMain::GetCallDisplayName(const Call &call)
+{
+	enum { PHONEBOOK_PRIORITY = 100 };
+	Contacts::Entry *entry = contacts.GetEntry(CleanUri(call.getPeerUri()));
+	if (entry && entry->description != "")
+	{
+		if (call.resolvedName != "" && call.resolvedNamePriority > PHONEBOOK_PRIORITY)
+			return call.resolvedName;
+		return entry->description;
+	}
+	return call.getPeerNameOrResolved();
+}
+
+void TfrmMain::ResolveCallName(const Call &call)
+{
+	AnsiString uri = call.getPeerUri();
+	AnsiString number = ExtractNumberFromUri(uri);
+	if (number == "")
+		number = CleanUri(uri);
+	PhoneInterface::ResolveCallNameV2(call.uid, call.incoming, number, uri, call.getPeerName());
+}
+
+void TfrmMain::OnPluginResolvedName(unsigned int callUid, AnsiString name, int priority, AnsiString source)
+{
+	Call *call = Calls::FindByUid(callUid);
+	if (call == NULL)
+		return;
+	if (call->resolvedName != "" && priority < call->resolvedNamePriority)
+	{
+		LOG("Call %u: name \"%s\" from %s ignored (lower priority than name from %s)\n",
+			callUid, name.c_str(), source.c_str(), call->resolvedNameSource.c_str());
+		return;
+	}
+	LOG("Call %u: name resolved by %s: %s\n", callUid, source.c_str(), name.c_str());
+	call->resolvedName = name;
+	call->resolvedNamePriority = priority;
+	call->resolvedNameSource = source;
+	call->ShowOnLineButton();
+	if (call == Calls::GetCurrentCall())
+	{
+		UpdateMainCallDisplay();
+	}
+	if (frmTrayNotifier && frmTrayNotifier->GetCallUid() == callUid && frmTrayNotifier->Visible)
+	{
+		frmTrayNotifier->SetData(call->uid, GetCallDisplayName(*call),
+			GetClip(call->getPeerUri(), appSettings.Display.bUserOnlyClip), call->incoming);
+	}
 }
 
 void TfrmMain::OnPluginGetCalls(PhoneInterface::CallInfoV2List &calls)
@@ -4954,9 +5009,9 @@ void TfrmMain::UpdateMainCallDisplay(void)
 		lblCallState->Caption = GetCallStateText(call);
 		lbl2ndParty->Caption = GetClip(call->getPeerUri(), appSettings.Display.bUserOnlyClip);
 		lastContactEntry = contacts.GetEntry(CleanUri(call->getPeerUri()));
+		lbl2ndPartyDesc->Caption = GetCallDisplayName(*call);
 		if (lastContactEntry)
 		{
-			lbl2ndPartyDesc->Caption = lastContactEntry->description;
 			/** \todo popup contact note if clip changes */
 		#if 0
 			if (appSettings.frmContactPopup.showOnIncoming)
@@ -4967,10 +5022,6 @@ void TfrmMain::UpdateMainCallDisplay(void)
 				}
 			}
 		#endif
-		}
-		else
-		{
-			lbl2ndPartyDesc->Caption = call->getPeerName();
 		}
 	}
 }

@@ -34,6 +34,9 @@ private:	// User declarations
 public:		// User declarations
 	__fastcall TfrmTrayNotifier(TComponent* Owner);
 	void SetData(unsigned int callUid, AnsiString description, AnsiString uri, bool incoming);
+	unsigned int GetCallUid(void) const {
+		return callUid;
+	}
 	void ShowWithoutFocus(void);
     void HideWindow(void);
 	CallbackHangup OnHangup;

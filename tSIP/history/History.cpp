@@ -88,6 +88,9 @@ int History::Read(CallbackGetContactName callbackGetContactName)
 		entry.paiPeerName = call.get("paiPeerName", "").asString().c_str();
 		entry.paiContactName = callbackGetContactName(entry.paiUri.c_str()).c_str();
 
+		call.getAString("resolvedName", entry.resolvedName);
+		call.getInt("resolvedNamePriority", entry.resolvedNamePriority);
+
 		entry.incoming = call.get("incoming", "").asBool();
 		entry.time = call.get("time", 0).asInt();
 
@@ -166,6 +169,11 @@ int History::Write(void)
 
 		jEntry["paiUri"] = entry.paiUri.c_str();
 		jEntry["paiPeerName"] = entry.paiPeerName.c_str();
+		if (entry.resolvedName != "")
+		{
+			jEntry["resolvedName"] = entry.resolvedName.c_str();
+			jEntry["resolvedNamePriority"] = entry.resolvedNamePriority;
+		}
 
 		jEntry["codecName"] = entry.codecName.c_str();
 

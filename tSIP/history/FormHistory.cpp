@@ -130,7 +130,8 @@ void TfrmHistory::FilterHistory(void)
 				AnsiUpperCase(entry.contactName.c_str()).Pos(needle) > 0 ||
 				AnsiUpperCase(entry.paiUri.c_str()).Pos(needle) > 0 ||
 				AnsiUpperCase(entry.paiPeerName.c_str()).Pos(needle) > 0 ||
-				AnsiUpperCase(entry.paiContactName.c_str()).Pos(needle) > 0
+				AnsiUpperCase(entry.paiContactName.c_str()).Pos(needle) > 0 ||
+				AnsiUpperCase(entry.resolvedName.c_str()).Pos(needle) > 0
 				)
 			{
 				fentry.id = i;
@@ -194,7 +195,7 @@ void __fastcall TfrmHistory::lvHistoryData(TObject *Sender, TListItem *Item)
 		AnsiString contactName = entry.paiContactName;
 		if (contactName == "")
 		{
-			contactName = entry.paiPeerName;
+			contactName = entry.GetNameOrResolved(entry.paiPeerName);
 			if (contactName == "")
 			{
 				contactName = GetClip(entry.paiUri.c_str(), appSettings.Display.bUserOnlyClip);
@@ -207,7 +208,7 @@ void __fastcall TfrmHistory::lvHistoryData(TObject *Sender, TListItem *Item)
 		AnsiString contactName = entry.contactName;
 		if (contactName == "")
 		{
-			contactName = entry.peerName;
+			contactName = entry.GetNameOrResolved(entry.peerName);
 			if (contactName == "")
 			{
 				contactName = GetClip(entry.uri.c_str(), appSettings.Display.bUserOnlyClip);

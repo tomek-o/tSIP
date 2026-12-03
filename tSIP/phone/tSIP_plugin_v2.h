@@ -131,7 +131,7 @@ struct TSIP_HOST_API
 			for outgoing calls / messages
 		- "GetHistory": {"limit":20, "filter":"all|incoming|outgoing|missed", "search":"..."}
 			(all optional) -> {"entries":[{"timestamp","incoming","missed","duration",
-			"uri","peerName", optional: "contactName","paiUri","paiPeerName","lastSipCode","reason",
+			"uri","peerName", optional: "contactName","resolvedName","paiUri","paiPeerName","lastSipCode","reason",
 			"accountId"}]},
 			newest first; limit up to 200
 		- "RestartPlugin": {} - host calls plugin Stop() and Start() later (asynchronously,
@@ -186,6 +186,10 @@ struct TSIP_HOST_API
 		- "RemoveMainPage": {"pageId":N} - page window and its child windows are destroyed, plugin
 			should destroy its own window first (or just leave it to the host)
 		- "SelectMainPage": {"pageId":N} - make the page active
+		- "SetResolvedName": {"requestId":N, "name":"..."} or {"requestId":N, "found":false} - answer
+			to "resolve_name" event (name providers only); may be called directly from OnEvent
+			(name is applied before the call is shown) or later from plugin thread; single answer per
+			request; TSIP_ERR_NOT_AVAILABLE if request is unknown / already answered / call already closed
 	*/
 	int (TSIP_V2_CALL *Invoke)(void *cookie, const char *method, const char *jsonParams, char **jsonResult);
 
@@ -262,6 +266,13 @@ struct TSIP_PLUGIN_API
 		- "presence": {"accountId","active","open","note"} - presence published by the user was changed
 			(PUBLISH window: requested or withdrawn); same fields as GetPresence
 		- "main_page": {"pageId","visible"} - page added with AddMainPage was shown / hidden (tab selected / other tab selected)
+		- "resolve_name": {"requestId","uid","incoming","number","uri","peerName"} - sent only to plugins
+			declaring name provider capability in metadata:
+			{"capabilities":{"nameProvider":{"priority":10}}} (priority optional, default 10);
+			plugin answers with Invoke("SetResolvedName"); names are chosen by priority:
+			phonebook = 100, SIP display name = 0 (resolved name with priority <= 0 is used only
+			if SIP display name is empty); lower priority answer does not replace higher one
+		- "call_state" and GetCalls: optional "resolvedName" (name from name provider)
 		More event types and fields may be added - ignore unknown ones.
 	*/
 	void (TSIP_V2_CALL *OnEvent)(const char *type, const char *json);

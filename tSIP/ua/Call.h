@@ -49,6 +49,11 @@ public:
 	std::deque<char> dtmfRxQueue;
 	AnsiString paiPeerUri;
 	AnsiString paiPeerName;
+	/** \brief Name for peer URI resolved by plugin (name provider, plugin interface v2), ANSI;
+		highest priority answer is kept */
+	AnsiString resolvedName;
+	AnsiString resolvedNameSource;	///< name of the provider
+	int resolvedNamePriority;		///< priority of the provider (phonebook = 100, SIP display name = 0)
 	AnsiString codecName;
 	RtpSummary rtpSummary;	///< RTP statistics (received just before call is closed)
 	void* displayParentHandle;
@@ -101,6 +106,7 @@ public:
 		lastScode(0),
 		recording(false),
 		displayParentHandle(NULL),
+		resolvedNamePriority(0),
 		audioErrorCount(0),
 		keepCallAtAudioFileEnd(false),
 		btnId(-1),
@@ -126,6 +132,9 @@ public:
 	bool setSidetone(bool state, unsigned int level);
 	AnsiString getPeerUri(void) const;
 	AnsiString getPeerName(void) const;
+	/** \brief Name without phonebook: resolved name (name provider) or SIP display name,
+		whichever has higher priority (SIP display name = 0, empty one is skipped) */
+	AnsiString getPeerNameOrResolved(void) const;
 	AnsiString getStateName(void) const;
 	AnsiString getStateDescription(void) const;
 	AnsiString getStateTranslatedName(void) const;

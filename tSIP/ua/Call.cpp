@@ -119,6 +119,14 @@ AnsiString Call::getPeerName(void) const
 	return peerName;
 }
 
+AnsiString Call::getPeerNameOrResolved(void) const
+{
+	AnsiString sipName = getPeerName();
+	if (resolvedName != "" && (resolvedNamePriority > 0 || sipName == ""))
+		return resolvedName;
+	return sipName;
+}
+
 AnsiString Call::getStateName(void) const
 {
 	return Callback::GetCallStateName(state);
@@ -154,7 +162,7 @@ void Call::ShowOnLineButton(void) const
 
 	AnsiString caption;
 	AnsiString clip = GetClip(getPeerUri(), appSettings.Display.bUserOnlyClip);
-	AnsiString peer = getPeerName();
+	AnsiString peer = getPeerNameOrResolved();
 	if (peer == "")
 	{
 		caption.sprintf("%s", clip.c_str());

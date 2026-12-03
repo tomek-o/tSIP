@@ -43,6 +43,15 @@ public:
 		AnsiString paiPeerName;
 		AnsiString paiContactName;
 
+		AnsiString resolvedName;		///< name from name provider plugin (stored in file, ANSI)
+		int resolvedNamePriority;		///< priority of the provider (SIP display name = 0)
+		/** \brief Resolved name or SIP display name - same rule as Call::getPeerNameOrResolved() */
+		AnsiString GetNameOrResolved(const AnsiString &sipName) const {
+			if (resolvedName != "" && (resolvedNamePriority > 0 || sipName == ""))
+				return resolvedName;
+			return sipName;
+		}
+
 		bool incoming;
 		int time;	///< call time in seconds (starting from CONFIRMED state)
 
@@ -58,6 +67,7 @@ public:
 		int accountId;				///< account used by call, -1 if unknown (entries from older versions)
 
 		Entry(void):
+			resolvedNamePriority(0),
 			accountId(-1),
 			incoming(false),
 			time(0),

@@ -1512,6 +1512,7 @@ Version 0.4.2
 		- v2: SendMessage with "open":true only opens the message window of the target (text optional, nothing is sent)
 		- v2: GetPresence method and "presence" event (presence published by the user in the PUBLISH window)
 		- v2: optional export tSipPluginAutoload - the plugin is enabled when it is found in the phone directory for the first time (offered once, the user can disable it later)
+		- v2: plugins (like LDAP) can now be used to resolve caller/callee name
 	- presence published with PUBLISH:
 		- status, note and accounts are restored after restart: published again at start (it is still unpublished on exit); plugins read it with GetPresence
 		- Publish dialog: "Unpublish" removes the presence (and it is not published again after restart)
