@@ -8,6 +8,97 @@
 #include <string.h>
 #include <re_types.h>
 #include <re_fmt.h>
+#if defined(WIN32) || defined(__WIN32__) || defined(__BORLANDC__)
+#include <winsock2.h>
+#endif
+
+
+#if defined(WIN32) || defined(__WIN32__) || defined(__BORLANDC__)
+/* Winsock error codes (WSAxxx, as returned by WSAGetLastError() and used
+ * as errno on Windows). strerror() on most Windows compilers returns
+ * "Unknown error" for them. */
+static const char *winsock_error_str(int errnum)
+{
+	switch (errnum) {
+	case WSAEINTR:
+		return "Interrupted function call";
+	case WSAEACCES:
+		return "Permission denied";
+	case WSAEFAULT:
+		return "Bad address";
+	case WSAEINVAL:
+		return "Invalid argument";
+	case WSAEMFILE:
+		return "Too many open files";
+	case WSAEWOULDBLOCK:
+		return "Resource temporarily unavailable";
+	case WSAEINPROGRESS:
+		return "Operation now in progress";
+	case WSAEALREADY:
+		return "Operation already in progress";
+	case WSAENOTSOCK:
+		return "Socket operation on non-socket";
+	case WSAEMSGSIZE:
+		return "Message too long";
+	case WSAEPROTONOSUPPORT:
+		return "Protocol not supported";
+	case WSAEOPNOTSUPP:
+		return "Operation not supported";
+	case WSAEAFNOSUPPORT:
+		return "Address family not supported by protocol";
+	case WSAEADDRINUSE:
+		return "Address already in use";
+	case WSAEADDRNOTAVAIL:
+		return "Cannot assign requested address";
+	case WSAENETDOWN:
+		return "Network is down";
+	case WSAENETUNREACH:
+		return "Network is unreachable";
+	case WSAENETRESET:
+		return "Network dropped connection on reset";
+	case WSAECONNABORTED:
+		return "Software caused connection abort";
+	case WSAECONNRESET:
+		return "Connection reset by peer";
+	case WSAENOBUFS:
+		return "No buffer space available";
+	case WSAEISCONN:
+		return "Socket is already connected";
+	case WSAENOTCONN:
+		return "Socket is not connected";
+	case WSAESHUTDOWN:
+		return "Cannot send after socket shutdown";
+	case WSAETIMEDOUT:
+		return "TCP connection timed out";
+	case WSAECONNREFUSED:
+		return "TCP connection refused";
+	case WSAEHOSTDOWN:
+		return "Host is down";
+	case WSAEHOSTUNREACH:
+		return "No route to host";
+	case WSASYSNOTREADY:
+		return "Network subsystem is unavailable";
+	case WSANOTINITIALISED:
+		return "Winsock not initialized";
+	case WSAHOST_NOT_FOUND:
+		return "Host not found";
+	case WSATRY_AGAIN:
+		return "Non-authoritative host not found";
+	case WSANO_RECOVERY:
+		return "Non-recoverable name server error";
+	default:
+		return NULL;
+	}
+}
+
+
+#else
+static const char *winsock_error_str(int errnum)
+{
+	(void)errnum;
+	return NULL;
+}
+#endif
 
 
 /**
@@ -27,6 +118,16 @@ const char *str_error(int errnum, char *buf, size_t sz)
 		return NULL;
 
 	buf[0] = '\0';
+
+	{
+		const char *ws = winsock_error_str(errnum);
+		if (ws) {
+			strncpy(buf, ws, sz);
+			buf[sz - 1] = '\0';
+			return buf;
+		}
+	}
+
 #ifdef HAVE_STRERROR_R
 
 #ifdef __GLIBC__
@@ -53,28 +154,6 @@ const char *str_error(int errnum, char *buf, size_t sz)
 		return "Error loading shared library";
 	case EDESTADDRREQ:
 		return "Destination address required";
-	case EPROTONOSUPPORT:
-		return "Protocol not supported";
-	case ENOTSUP:
-		return "Operation not supported";
-	case EAFNOSUPPORT:
-		return "Address family not supported by protocol";
-	case EADDRNOTAVAIL:
-		return "Cannot assign requested address";
-	case ECONNABORTED:
-		return "Software caused connection abort";
-	case ECONNRESET:
-		return "Connection reset by peer";
-	case ENOTCONN:
-		return "Transport endpoint is not connected";
-	case ETIMEDOUT:
-		return "Connection timed out";
-	case ECONNREFUSED:
-		return "Connection refused";
-	case EALREADY:
-		return "Operation already in progress";
-	case EINPROGRESS:
-		return "Operation now in progress";
 	case ENOSR:
 		return "No STREAM resources";
 	case EKEYREJECTED:

@@ -1517,5 +1517,6 @@ Version 0.4.2
 		- status, note and accounts are restored after restart: published again at start (it is still unpublished on exit); plugins read it with GetPresence
 		- Publish dialog: "Unpublish" removes the presence (and it is not published again after restart)
 	- new plugin tSIP-plugin-Neighbours (separate project): "Neighbours" page in the main window with SIP applications found in the local network (Bonjour, compatible with Blink Neighbours), calls and messages peer-to-peer; announces this tSIP the same way, with the published presence
+	- added nicer text descriptions for WSA errors like 10060 (TCP connection timeout), 10061 (TCP connection refused)
 */
 
