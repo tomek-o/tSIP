@@ -43,8 +43,6 @@ Outdated / not the only one TODO list.
 
 - CDR plugin: storing call details to CSV or some kind of database (mysql)
 
-- contacts plugin: fetch number description from other data source
-
 libre version 0.4.17 contains an improvement for the SIP-stack when multiple SRV-records are present in the domain
 
 
@@ -66,10 +64,6 @@ ping plugin: add context menu to history
 - ua_init: add option to disable udp/tcp transport (now both UDP/TCP are always enabled)
 
 - 1000 BLFs (or BLFlist?), column paging
-
-- RTP stats: call quality testing
-
-DEBUG_INFO: w³¹cznik
 
 tSIP: help on button types (+ images)
 tSIP: directory import from vcard
@@ -97,7 +91,7 @@ CRM application communicating through TCPServer plugin
 Bug (untested yet, but quite likely): bad audio quality after changing codec
 from G.711a to G.722 during the call after re-INVITE from FreePBX 16. Re-INVITE
 was triggered by attended transfer on the PABX. Initial offer from FPBX contained
-PCMA, G.722, second one same codecs in reverse order. Reported by A.T. 2023.03.31.
+PCMA, G.722, second one same codecs in reverse order. Reported by A.T. 2023.03.31. - possibly fixed already.
 
 test multiple calls capacity / performance
 test multiple calls recording
