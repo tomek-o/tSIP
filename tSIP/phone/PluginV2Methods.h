@@ -37,6 +37,10 @@ namespace PluginV2Methods
 	typedef void (__closure *CallbackSetCurrentAccount)(int accountId);
 	void SetCallbackSetCurrentAccount(CallbackSetCurrentAccount cb);
 
+	/** \brief Auto answer / DND settings changed by plugin: update buttons (implemented by application) */
+	typedef void (__closure *CallbackUpdateAutoAnswer)(void);
+	void SetCallbackUpdateAutoAnswer(CallbackUpdateAutoAnswer cb);
+
 	/** \brief Start recording call using settings from configuration (implemented by application) */
 	typedef void (__closure *CallbackStartRecording)(Call &call);
 	void SetCallbackStartRecording(CallbackStartRecording cb);

@@ -1133,6 +1133,7 @@ void __fastcall TfrmMain::tmrStartupTimer(TObject *Sender)
 	ScriptExec::onSetCurrentAccount = SetCurrentAccount;
 	ScriptExec::onCallOnAccount = MakeCallOnAccount;
 	PluginV2Methods::SetCallbackSetCurrentAccount(SetCurrentAccount);
+	PluginV2Methods::SetCallbackUpdateAutoAnswer(UpdateAutoAnswer);
 	// account selection: tray menu and status bar click
 	miTrayAccount = new TMenuItem(popupTray);
 	miTrayAccount->Visible = false;

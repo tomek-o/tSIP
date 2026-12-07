@@ -237,6 +237,23 @@ int Transfer(const Json::Value &params, Json::Value &result)
 	return TSIP_OK;
 }
 
+/** params: uid (call to transfer, 0 = current), targetUid (second call: its party is the transfer target)
+	- REFER with Replaces, both calls have to be established */
+int AttendedTransfer(const Json::Value &params, Json::Value &result)
+{
+	unsigned int callUid = params.get("uid", 0).asUInt();
+	if (!params["targetUid"].isIntegral())
+		return TSIP_ERR_INVALID_ARG;
+	unsigned int targetUid = params["targetUid"].asUInt();
+	if (!PluginV2Methods::ResolveCallUid(callUid) || targetUid == 0 || !PluginV2Methods::ResolveCallUid(targetUid) || callUid == targetUid)
+	{
+		result["error"] = "two different existing calls required";
+		return TSIP_ERR_NOT_AVAILABLE;
+	}
+	UA->TransferReplace(callUid, targetUid);
+	return TSIP_OK;
+}
+
 PluginV2Methods::CallbackStartRecording callbackStartRecording = NULL;
 
 /** params: uid (optional), state (bool, required) */
@@ -982,11 +999,17 @@ void PluginV2Methods::SetCallbackStartRecording(CallbackStartRecording cb)
 
 namespace {
 	PluginV2Methods::CallbackSetCurrentAccount callbackSetCurrentAccount = NULL;
+	PluginV2Methods::CallbackUpdateAutoAnswer callbackUpdateAutoAnswer = NULL;
 }
 
 void PluginV2Methods::SetCallbackSetCurrentAccount(CallbackSetCurrentAccount cb)
 {
 	callbackSetCurrentAccount = cb;
+}
+
+void PluginV2Methods::SetCallbackUpdateAutoAnswer(CallbackUpdateAutoAnswer cb)
+{
+	callbackUpdateAutoAnswer = cb;
 }
 
 bool PluginV2Methods::IsAccountUsable(int accountId)
@@ -1019,6 +1042,107 @@ void PluginV2Methods::GetAccounts(std::map<int, Json::Value> &accounts)
 
 namespace {
 
+/** Auto answer / DND (as AUTO_ANSWER_DND button): sipCode 200 = answer, 4xx..6xx = reject (DND)
+	params: accountId (optional: per-account setting, otherwise global)
+	result: enabled, sipCode, reason, accountId (-1: global); global state also as "global" with per-account query
+*/
+void AutoAnswerToJson(int accountId, Json::Value &result)
+{
+	result["accountId"] = accountId;
+	if (accountId >= 0)
+	{
+		const UaConf::Account &acc = appSettings.uaConf.accounts[accountId];
+		result["enabled"] = acc.autoAnswer;
+		result["sipCode"] = acc.autoAnswerCode;
+		result["reason"] = ::AnsiToUtf8(acc.autoAnswerReason.c_str()).c_str();
+		Json::Value global(Json::objectValue);
+		AutoAnswerToJson(-1, global);
+		result["global"] = global;
+	}
+	else
+	{
+		result["enabled"] = appSettings.uaConf.autoAnswer;
+		result["sipCode"] = appSettings.uaConf.autoAnswerCode;
+		result["reason"] = ::AnsiToUtf8(appSettings.uaConf.autoAnswerReason.c_str()).c_str();
+	}
+}
+
+int GetAccountIdParam(const Json::Value &params, int &accountId, Json::Value &result)
+{
+	accountId = -1;
+	if (params["accountId"].isNull())
+		return TSIP_OK;
+	if (!params["accountId"].isIntegral())
+		return TSIP_ERR_INVALID_ARG;
+	accountId = params["accountId"].asInt();
+	if (accountId >= 0 && accountId >= (int)appSettings.uaConf.accounts.size())
+	{
+		result["error"] = "account does not exist";
+		return TSIP_ERR_INVALID_ARG;
+	}
+	if (accountId < 0)
+		accountId = -1;
+	return TSIP_OK;
+}
+
+int GetAutoAnswer(const Json::Value &params, Json::Value &result)
+{
+	int accountId;
+	int status = GetAccountIdParam(params, accountId, result);
+	if (status != TSIP_OK)
+		return status;
+	AutoAnswerToJson(accountId, result);
+	return TSIP_OK;
+}
+
+/** params: enabled (bool, required), sipCode (200 or 400..699, default 486), reason (default "Busy Here"),
+	accountId (optional) */
+int SetAutoAnswer(const Json::Value &params, Json::Value &result)
+{
+	int accountId;
+	int status = GetAccountIdParam(params, accountId, result);
+	if (status != TSIP_OK)
+		return status;
+	if (!params["enabled"].isBool())
+		return TSIP_ERR_INVALID_ARG;
+	const bool enabled = params["enabled"].asBool();
+	int code = params.get("sipCode", 486).asInt();
+	if (code != 200 && (code < 400 || code > 699))
+	{
+		result["error"] = "sipCode: 200 (auto answer) or 400..699 (reject) expected";
+		return TSIP_ERR_INVALID_ARG;
+	}
+	std::string reason = params.get("reason", code == 200 ? "OK" : "Busy Here").asString();
+	for (unsigned int i=0; i<reason.size(); i++)
+	{
+		if (reason[i] == '\r' || reason[i] == '\n' || reason[i] == '\0')
+			return TSIP_ERR_INVALID_ARG;
+	}
+	if (accountId >= 0)
+	{
+		UaConf::Account &acc = appSettings.uaConf.accounts[accountId];
+		acc.autoAnswer = enabled;
+		if (enabled)
+		{
+			acc.autoAnswerCode = code;
+			acc.autoAnswerReason = ::Utf8ToAnsi(reason.c_str()).c_str();
+		}
+	}
+	else
+	{
+		appSettings.uaConf.autoAnswer = enabled;
+		if (enabled)
+		{
+			appSettings.uaConf.autoAnswerCode = code;
+			appSettings.uaConf.autoAnswerReason = ::Utf8ToAnsi(reason.c_str()).c_str();
+		}
+	}
+	if (callbackUpdateAutoAnswer)
+		callbackUpdateAutoAnswer();		// buttons, status
+	AutoAnswerToJson(accountId, result);
+	return TSIP_OK;
+}
+
 /** params: accountId (required) - account used by default for outgoing calls / messages */
 int SetCurrentAccount(const Json::Value &params, Json::Value &result)
 {
@@ -1044,6 +1168,10 @@ int PluginV2Methods::Execute(const AnsiString &method, const Json::Value &params
 {
 	if (method == "GetHistory")
 		return GetHistory(params, result);
+	if (method == "GetAutoAnswer")
+		return GetAutoAnswer(params, result);
+	if (method == "SetAutoAnswer")
+		return SetAutoAnswer(params, result);
 	if (method == "SearchContacts")
 		return SearchContacts(params, result);
 	if (method == "SendDtmf")
@@ -1092,6 +1220,8 @@ int PluginV2Methods::Execute(const AnsiString &method, const Json::Value &params
 		return DeleteCustomRequest(params, result);
 	if (method == "Transfer")
 		return Transfer(params, result);
+	if (method == "AttendedTransfer")
+		return AttendedTransfer(params, result);
 	return TSIP_ERR_UNKNOWN_METHOD;
 }
 

@@ -175,6 +175,15 @@ struct TSIP_HOST_API
 			SIP reply received, otherwise e.g. timeout); delete: forget request if reply is received
 		- "DeleteCustomRequest": {"requestUid":N} - forget request (e.g. plugin stopped waiting)
 		- "Transfer": {"uid":N, "target":"..."} (uid optional) - blind transfer
+		- "AttendedTransfer": {"uid":N, "targetUid":N} (uid optional) - attended transfer (REFER with
+			Replaces): party of call uid is connected with party of call targetUid; both calls established;
+			TSIP_ERR_NOT_AVAILABLE if calls do not exist
+		- "GetAutoAnswer": {"accountId":N} (optional) -> {"enabled", "sipCode", "reason", "accountId"
+			(-1: global setting), "global":{...} (with accountId)} - auto answer / DND as AUTO_ANSWER_DND
+			button: sipCode 200 answers calls, 4xx..6xx rejects them (DND)
+		- "SetAutoAnswer": {"enabled":bool, "sipCode":486, "reason":"Busy Here", "accountId":N}
+			(sipCode, reason, accountId optional; sipCode 200 or 400..699) -> same as GetAutoAnswer;
+			applied at once (buttons updated), saved with settings on exit
 		- "SearchContacts": {"query":"...", "limit":20} -> {"contacts":[{"name",
 			"numbers":[...], optional: "company","note"}]}; case-insensitive substring match
 		- "AddMainPage": {"caption":"..."} -> {"pageId":N, "hwnd":N, "width":N, "height":N} - new page
