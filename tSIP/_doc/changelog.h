@@ -1514,10 +1514,17 @@ Version 0.4.2
 		- v2: optional export tSipPluginAutoload - the plugin is enabled when it is found in the phone directory for the first time (offered once, the user can disable it later)
 		- v2: plugins (like LDAP) can now be used to resolve caller/callee name
 		- v2: add SetAutoAnswer and AttendedTransfer functions
+	- new plugins:
+		- Neighbours: adds page to main window, show list of other similar sofphones in LAN, compatible also with Blink softphone
+		- MQTT publisher
+		- LDAP phonebook
+		- CardDAV phonebook (reading + writing)
+		- WinPresence (automatic DND)
+		- REST interface
+		- TTS based on sherpa-onnx
 	- presence published with PUBLISH:
 		- status, note and accounts are restored after restart: published again at start (it is still unpublished on exit); plugins read it with GetPresence
 		- Publish dialog: "Unpublish" removes the presence (and it is not published again after restart)
-	- new plugin tSIP-plugin-Neighbours (separate project): "Neighbours" page in the main window with SIP applications found in the local network (Bonjour, compatible with Blink Neighbours), calls and messages peer-to-peer; announces this tSIP the same way, with the published presence
 	- added nicer text descriptions for WSA errors like 10060 (TCP connection timeout), 10061 (TCP connection refused)
 */
 
