@@ -1526,5 +1526,9 @@ Version 0.4.2
 		- status, note and accounts are restored after restart: published again at start (it is still unpublished on exit); plugins read it with GetPresence
 		- Publish dialog: "Unpublish" removes the presence (and it is not published again after restart)
 	- added nicer text descriptions for WSA errors like 10060 (TCP connection timeout), 10061 (TCP connection refused)
+
+Version 0.4.3
+	- FIXED: every v2 plugin was treated as name provider (harmless, just generating log)
+
 */
 

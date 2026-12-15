@@ -1050,10 +1050,10 @@ int PhoneInterface::LoadV2(pfTSipPluginInit init)
 		LOG("Plugin %s uses interface v2, metadata: %s\n", filename.c_str(), meta ? meta : "");
 		Json::Value jmeta;
 		Json::Reader reader;
-		if (meta && reader.parse(meta, jmeta) && jmeta.isObject())
+		if (meta && reader.parse(meta, jmeta) && jmeta.type() == Json::objectValue)
 		{
 			const Json::Value &caps = jmeta["capabilities"];
-			if (caps.isObject() && caps["nameProvider"].isObject())
+			if (caps.type() == Json::objectValue && caps["nameProvider"].type() == Json::objectValue)
 			{
 				const Json::Value &np = caps["nameProvider"];
 				nameProviderV2 = true;
