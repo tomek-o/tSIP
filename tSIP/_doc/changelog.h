@@ -1528,7 +1528,21 @@ Version 0.4.2
 	- added nicer text descriptions for WSA errors like 10060 (TCP connection timeout), 10061 (TCP connection refused)
 
 Version 0.4.3
-	- FIXED: every v2 plugin was treated as name provider (harmless, just generating log)
-
+	- RTP streaming (paging TX) streams are a subtype of call:
+		- multiple streams can run at the same time, each one uses a LINE button (single-call configuration without LINE buttons: one call or stream)
+		- stream can be selected with its LINE button, hung up, muted and its audio source can be changed like for a call
+		- streaming can be started during a call and calls can be received / made during streaming (an incoming call was rejected with 486 before)
+		- streams are added to call history (marked as stream; not used for redial, dial combobox list, HTTP query / phonebook / message from history)
+		- incoming call becomes current call when current LINE is a stream (answer / talk / OK keys act on the call); stream ending does not change hold / mute buttons and tray notifier of calls
+		- dialpad / keyboard digits go to number edit when current LINE is a stream (no DTMF for stream); BLF / speed dial buttons make a call as when idle
+		- Hangup button without selected call stops the stream only in single-call configuration (with LINE buttons: select LINE of the stream)
+		- target (address:port, port 1...65535) and ptime (10...120) are checked before stream is started (buttons, scripts, plugins)
+		- Lua: StreamStart(target, file, codec, ptime) -> status, uid; IsCallStream(uid)
+	- plugin interface:
+		- v2: PagingTx method (start RTP streaming to unicast / multicast address from WAV file or audio input) -> {"uid", "file"}, stream is stopped with Hangup; "stream" field in GetCalls, call_state event and GetHistory; paging_tx_state event
+		- v1: OnPagingTx (phone plugins) is no longer refused while a call or another stream is active if there is a free LINE button (single-call configuration: still refused); calling OnPagingTx again starts another stream instead of being refused
+		- FIXED: every v2 plugin was treated as name provider, even without capabilities.nameProvider in its metadata
+	- FIXED: WAV file with sample rate that is not a multiple of codec rate (e.g. 11025, 22050, 44100 Hz) used as audio source (call, RTP streaming): assertion failed in aufile.c (debug build) / slightly wrong timing (release build); stereo WAV with resampling: buffer overflow
+	- FIXED: RTP streaming: stream could not be stopped if its audio source failed already while starting
 */
 

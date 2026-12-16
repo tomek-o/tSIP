@@ -83,6 +83,8 @@ namespace {
 	AnsiString asTransferHint = "Transfer to... [Enter]";
 	bool useOwnTrayIcon = false;
 
+	/** Summary state of streams (paging TX, call subtype - see Call::isStream): any stream active;
+		for v1 plugins (SetPagingTxState), Lua GetStreamingState and "on streaming state" script */
 	struct PagingTx {
 		bool active;
 		int state;				///< as in Callback
@@ -157,6 +159,7 @@ namespace {
 			info.peerName = PluginV2Methods::PeerNameToUtf8(call->getPeerName());
 			info.resolvedName = ::AnsiToUtf8(call->resolvedName);
 			info.accountId = call->accountId;
+			info.isStream = call->isStream;
 		}
 		return info;
 	}
@@ -589,6 +592,7 @@ History::Entry MakeHistoryEntry(const Call &call)
 	entry.resolvedName = call.resolvedName;
 	entry.resolvedNamePriority = call.resolvedNamePriority;
 	entry.incoming = call.incoming;
+	entry.stream = call.isStream;
 	entry.codecName = call.codecName;
 	entry.rtp = call.rtpSummary;
 	if (call.connected)
@@ -1127,11 +1131,13 @@ void __fastcall TfrmMain::tmrStartupTimer(TObject *Sender)
 	PhoneInterface::callbackSetKeepForeground = OnPluginSetKeepForeground;
 	UpdateKeepForegroundTimer();
 	PluginV2Methods::SetCallbackStartRecording(StartRecording);
+	PluginV2Methods::SetCallbackPagingTx(OnPluginPagingTx);
 #ifdef USE_VIDEO
 	VideoRawDump::Init();	// video decoder hook, before any video call
 #endif
 	ScriptExec::onSetCurrentAccount = SetCurrentAccount;
 	ScriptExec::onCallOnAccount = MakeCallOnAccount;
+	ScriptExec::onStartStream = StartStream;
 	PluginV2Methods::SetCallbackSetCurrentAccount(SetCurrentAccount);
 	PluginV2Methods::SetCallbackUpdateAutoAnswer(UpdateAutoAnswer);
 	// account selection: tray menu and status bar click
@@ -1196,8 +1202,8 @@ void TfrmMain::UpdateCallHistory(void)
 	for (unsigned int i=0; i<std::min(100u, entries.size()); i++)
 	{
 		const History::Entry &entry = entries[i];
-		// add only outgoing calls
-		if (entry.incoming == false)
+		// add only outgoing calls (not RTP streams)
+		if (entry.incoming == false && entry.stream == false)
 		{
 			if (appSettings.frmMain.dialComboboxOrder == Settings::_frmMain::DialComboboxOrderByNumber)
 			{
@@ -1277,10 +1283,8 @@ void TfrmMain::HideTrayNotifier(void)
 
 void __fastcall TfrmMain::btnMakeCallClick(TObject *Sender)
 {
-	if (pagingTx.active)
-		return;
 	const Call* call = Calls::GetCurrentCall();
-	if (call == NULL)
+	if (call == NULL || call->isStream)
 	{
 		AnsiString target = cbCallURI->Text.Trim();
 		if (target != "")
@@ -1391,8 +1395,9 @@ void __fastcall TfrmMain::btnHangupClick(TObject *Sender)
 	{
 		Hangup(call->uid);
 	}
-	else if (pagingTx.active)
+	else if (pagingTx.active && !Calls::HasLineButtons())
 	{
+		// single-call configuration: the only stream; with LINE buttons streams are hung up one by one (selected LINE)
 		UA->Hangup(Call::INVALID_UID, 200, "");
 	}
 }
@@ -2041,6 +2046,11 @@ void TfrmMain::PollCallbackQueue(void)
 		case Callback::CALL_STATE:
 		{
 			LOG("Call [uid = %d] state changed to %s (%d)\n", cb.callUid, Callback::GetCallStateName(cb.state), static_cast<int>(cb.state));
+			bool streamEvent = false;	// RTP stream: no effect on SIP call UI (hold/mute buttons, tray notifier)
+			{
+				const Call *c = Calls::FindByUid(cb.callUid);
+				streamEvent = (c != NULL && c->isStream);
+			}
 			switch(cb.state)
 			{
 			case Callback::CALL_STATE_INCOMING: {
@@ -2062,7 +2072,7 @@ void TfrmMain::PollCallbackQueue(void)
 				call->autoAnswerIntercom = false;
 				call->initialRxInvite = cb.initialRxInvite;
 
-                if (Calls::Count() > 1)
+                if (Calls::CountCalls() > 1)
 				{
 					const Settings::_Calls::AutoAnswerSecondCall &aa = appSettings.Calls.autoAnswerSecondCall;
 					if (aa.enabled && aa.code >= 400)
@@ -2090,7 +2100,7 @@ void TfrmMain::PollCallbackQueue(void)
 				}
 
 				// not for a call that is being rejected (second call auto-denied above)
-				if (!call->disconnecting && (Calls::Count() == 1 || appSettings.Calls.enableAutoAnswerEvenIfAnotherCallIsActive))
+				if (!call->disconnecting && (Calls::CountCalls() == 1 || appSettings.Calls.enableAutoAnswerEvenIfAnotherCallIsActive))
 				{
 					if (appSettings.uaConf.autoAnswerCallInfo && cb.callAnswerAfter >= 0)
 					{
@@ -2180,7 +2190,7 @@ void TfrmMain::PollCallbackQueue(void)
 						OpenContactFile(lastContactEntry);
 					}
 				}
-				if (Calls::Count() == 1)
+				if (Calls::CountCalls() == 1)
 				{
 					PhoneInterface::UpdateCallState(1, ExtractNumberFromUri(call->getPeerUri()).c_str()); //CleanUri(cb.caller).c_str());
 				}
@@ -2272,6 +2282,11 @@ void TfrmMain::PollCallbackQueue(void)
 					call->paiPeerUri = cb.paiPeerUri;
 					call->paiPeerName = GetPeerName(cb.paiPeerName);
 					call->codecName = cb.codecName;
+					if (call->isStream)
+					{
+						call->codecName = call->streamCodec;
+						break;
+					}
 					call->lastScode = 200;
 					call->lastReplyLine = "200 OK";
 
@@ -2312,7 +2327,7 @@ void TfrmMain::PollCallbackQueue(void)
 					Call *call = Calls::GetCurrentCall();
 					if (call)
 					{
-						if (call->uri == "" && call->incoming == false && !pagingTx.active)
+						if (call->uri == "" && call->incoming == false && !call->isStream)
 						{
 							int TODO__EXTRACT_NUMBER_FROM_URI_IF_SERVER_IS_MATCHING;	// otherwise full URI goes into history
 							AnsiString target = cb.caller;
@@ -2339,7 +2354,8 @@ void TfrmMain::PollCallbackQueue(void)
 						call->lastScode = cb.scode;
 						call->lastReplyLine = cb.caller;
 					}
-					Calls::SetPreviousCall(*call);
+					if (!call->isStream)
+						Calls::SetPreviousCall(*call);
 
 					if (cb.caller != "")
 					{
@@ -2359,18 +2375,22 @@ void TfrmMain::PollCallbackQueue(void)
 						UpdateCallHistory();
 					}
 
-					buttons.UpdateBtnState(Button::HOLD, false);
-					buttons.UpdateBtnState(Button::MUTE, false);
+					if (!call->isStream)
+					{
+						buttons.UpdateBtnState(Button::HOLD, false);
+						buttons.UpdateBtnState(Button::MUTE, false);
+					}
 					if (call->tmrAutoAnswer)
 					{
 						call->tmrAutoAnswer->Enabled = false;
 					}
-					frmTrayNotifier->HideWindow();
+					if (!call->isStream)
+						frmTrayNotifier->HideWindow();
 				#if 0
 					lbl2ndParty->Caption = "";
 					lbl2ndPartyDesc->Caption = "";
 				#endif
-					if (call == Calls::GetCurrentCall())
+					if (!call->isStream && call == Calls::GetCurrentCall())
 					{
 						PhoneInterface::UpdateCallState(0, "");
 					}
@@ -2440,7 +2460,7 @@ void TfrmMain::PollCallbackQueue(void)
 				}
 			}
 
-			if (frmTrayNotifier)
+			if (frmTrayNotifier && !streamEvent)
 			{
             	frmTrayNotifier->SetCallState(cb.state);
 			}
@@ -2754,24 +2774,22 @@ void TfrmMain::PollCallbackQueue(void)
 		}
 		case Callback::PAGING_TX_STATE:
 		{
-			AnsiString asStateText;
-			pagingTx.state = cb.paging_tx_state;
-			switch (cb.paging_tx_state)
+			// per-stream state is handled as call state (CALL_STATE_ESTABLISHED / CLOSED, Call::isStream);
+			// here: summary state - any stream active
+			bool active = false;
 			{
-			case Callback::PAGING_TX_STARTED:
-				asStateText = "Streaming...";
-				pagingTx.active = true;
-				PhoneInterface::UpdatePagingTxState(1);
-				break;
-			case Callback::PAGING_TX_ENDED:
-				asStateText = "";
-				pagingTx.active = false;
-				PhoneInterface::UpdatePagingTxState(0);
-				break;
-			default:
-				assert(!"Unhandled paging TX state");
+				std::vector<Calls::CallInfo> info = Calls::GetCallsInfo();
+				for (unsigned int i=0; i<info.size(); i++)
+				{
+					if (info[i].isStream && info[i].state == Callback::CALL_STATE_ESTABLISHED)
+						active = true;
+				}
 			}
-			lblCallState->Caption = asStateText;
+			if (active == pagingTx.active)
+				break;
+			pagingTx.active = active;
+			pagingTx.state = active ? Callback::PAGING_TX_STARTED : Callback::PAGING_TX_ENDED;
+			PhoneInterface::UpdatePagingTxState(active ? 1 : 0);
 
 			if (appSettings.Scripts.onStreamingState != "")
 			{
@@ -2785,7 +2803,7 @@ void TfrmMain::PollCallbackQueue(void)
 		}
 		case Callback::EVENT_TALK:
 		{
-			if (Calls::Count() == 1 || appSettings.Calls.enableAutoAnswerEvenIfAnotherCallIsActive)
+			if (Calls::CountCalls() == 1 || appSettings.Calls.enableAutoAnswerEvenIfAnotherCallIsActive)
 			{
 				Call *call = Calls::GetCurrentCall();
 				if (call && call->incoming)
@@ -2875,7 +2893,8 @@ void TfrmMain::Dial(char digit)
 {
 	Call *call = Calls::GetCurrentCall();
 
-	if (call && (call->connected || call->progress))
+	// RTP stream: no DTMF, digits go to number edit (a call can be made during streaming)
+	if (call && !call->isStream && (call->connected || call->progress))
 	{
 		UA->SendDigit(call->uid, digit);
 	}
@@ -2915,6 +2934,8 @@ void TfrmMain::DialString(const std::string& digits, bool runScript)
 
 void TfrmMain::StartRecording(Call &call)
 {
+	if (call.isStream)
+		return;
 	if (appSettings.uaConf.recording.enabled == false)
 	{
         LOG("Call recording is not enabled in configuration!\n");
@@ -2994,7 +3015,7 @@ void TfrmMain::Redial(void)
 	for (unsigned int i=0; i<entries.size(); i++)
 	{
 		const History::Entry &entry = entries[i];
-		if (entry.incoming == false)
+		if (entry.incoming == false && entry.stream == false)
 		{
 			unsigned int callId;
 			MakeCallOnAccount(entry.uri.c_str(), callId, entry.accountId);
@@ -3164,7 +3185,7 @@ void TfrmMain::ExecuteApp(AnsiString cmd, AnsiString params)
 	Call *call = Calls::GetCurrentCall();
 
 	AnsiString target;
-	if (call && call->uri != "")
+	if (call && !call->isStream && call->uri != "")
 	{
 		target = call->uri;
 	}
@@ -3174,6 +3195,8 @@ void TfrmMain::ExecuteApp(AnsiString cmd, AnsiString params)
 		for (unsigned int i=0; i<entries.size(); i++)
 		{
 			const History::Entry &entry = entries[i];
+			if (entry.stream)
+				continue;
 			target = entry.uri.c_str();
 			break;
 		}
@@ -3304,7 +3327,7 @@ void TfrmMain::OnProgrammableBtnClick(int id, TProgrammableButton* btn)
 			}
 		}
 		Call *call = Calls::GetCurrentCall();
-		if (call && call->connected)
+		if (call && call->connected && !call->isStream)	// RTP stream: make a call as when idle
 		{
 			switch (cfg.blfActionDuringCall)
 			{
@@ -3385,7 +3408,7 @@ void TfrmMain::OnProgrammableBtnClick(int id, TProgrammableButton* btn)
 			if (call->GetState() == Callback::CALL_STATE_ESTABLISHED)
 			{
 				int TODO__ATT_TRANSFER_FOR_MORE_THAN_2_CALLS;
-				if (Calls::Count() == 2)
+				if (Calls::CountCalls() == 2)
 				{
 					std::vector<unsigned int> ids = Calls::GetUids();
 					for (unsigned int i=0; i<ids.size(); i++)
@@ -3393,7 +3416,7 @@ void TfrmMain::OnProgrammableBtnClick(int id, TProgrammableButton* btn)
 						if (ids[i] == call->uid)
 							continue;
 						Call *secondCall = Calls::FindByUid(ids[i]);
-						if (secondCall && secondCall->GetState() == Callback::CALL_STATE_ESTABLISHED)
+						if (secondCall && !secondCall->isStream && secondCall->GetState() == Callback::CALL_STATE_ESTABLISHED)
 						{
 							UA->TransferReplace(call->uid, secondCall->uid);
 							break;
@@ -3501,14 +3524,11 @@ void TfrmMain::OnProgrammableBtnClick(int id, TProgrammableButton* btn)
 	case Button::EXECUTE:
 		ExecuteApp(cfg.number.c_str(), cfg.arg1.c_str());
 		break;
-	case Button::PAGING_TX:
-		if (pagingTx.active)
-		{
-			LOG("Could not start streaming - streaming already running\n");
-			break;
-		}
-		UA->PagingTx(cfg.number.c_str(), cfg.pagingTxWaveFile.c_str(), cfg.pagingTxCodec.c_str(), cfg.pagingTxPtime);
+	case Button::PAGING_TX: {
+		unsigned int callUid;
+		StartStream(cfg.number.c_str(), cfg.pagingTxWaveFile.c_str(), cfg.pagingTxCodec.c_str(), cfg.pagingTxPtime, callUid);
 		break;
+	}
 	case Button::SCRIPT: {
 		if (cfg.script == "")
 		{
@@ -3536,10 +3556,6 @@ void TfrmMain::OnProgrammableBtnClick(int id, TProgrammableButton* btn)
 		if (call)
 		{
 			UA->SwitchAudioSource(call->uid, cfg.audioRxMod.c_str(), cfg.audioRxDev.c_str());
-		}
-		else if (pagingTx.active)
-		{
-			UA->SwitchAudioSource(Call::INVALID_UID, cfg.audioRxMod.c_str(), cfg.audioRxDev.c_str());
 		}
 		break;
 	}
@@ -3580,8 +3596,6 @@ void TfrmMain::OnProgrammableBtnClick(int id, TProgrammableButton* btn)
 		break;
 	}
 	case Button::CALL_ANSWER: {
-		if (pagingTx.active)
-			break;
 		Call* call = Calls::GetCurrentCall();
 		if (call && call->incoming)
 		{
@@ -3862,7 +3876,7 @@ void __fastcall TfrmMain::cbCallURIKeyPress(TObject *Sender, char &Key)
 
 	if (Key == VK_RETURN)
 	{
-		if (call == NULL && !pagingTx.active)
+		if (call == NULL || call->isStream)
 		{
 			AnsiString target = cbCallURI->Text.Trim();
 			if (target != "")
@@ -3879,7 +3893,7 @@ void __fastcall TfrmMain::cbCallURIKeyPress(TObject *Sender, char &Key)
 		return;
 	}
 
-	if (call)
+	if (call && !call->isStream)
 	{
 		const char* dtmfKeys = "01234567890*#ABCDabcd";
 		if (strchr(dtmfKeys, Key))
@@ -3925,7 +3939,7 @@ void TfrmMain::CallNumberBackspace(void)
 {
 	cbCallURI->Text = cbCallURI->Text.SubString(1, cbCallURI->Text.Length() - 1);
 	cbCallURI->SelStart = cbCallURI->Text.Length();
-	PhoneInterface::UpdateCallState(Calls::Count()?1:0, cbCallURI->Text.c_str());
+	PhoneInterface::UpdateCallState(Calls::CountCalls()?1:0, cbCallURI->Text.c_str());
 }
 
 void __fastcall TfrmMain::tmrBackspaceTimer(TObject *Sender)
@@ -4168,7 +4182,7 @@ void TfrmMain::HandleCommandLine(void)
 	{
 		AnsiString target = cmd.asTarget.Trim();
 		LOG("action = CALL, target = %s\n", target.c_str());
-		if (target != "" && !pagingTx.active)
+		if (target != "")
 		{
 			unsigned int callUid;
 			MakeCall(target, callUid);
@@ -4375,7 +4389,6 @@ void TfrmMain::ExecAction(const struct Action& action)
 		Redial();
 		break;
 	case Action::TYPE_CALL_CLIPBOARD:
-		if (!pagingTx.active)
 		{
 			AnsiString target = CleanNumber(Clipboard()->AsText);
 			if (target != "")
@@ -4490,7 +4503,7 @@ void TfrmMain::OnPhoneKey(int keyCode, int state)
 		break;
 	case KEY_OK: {
 		Call* call = Calls::GetCurrentCall();	
-		if (call == NULL && !pagingTx.active)
+		if (call == NULL || call->isStream)
 		{
 			AnsiString target = cbCallURI->Text.Trim();
 			if (target != "")
@@ -4562,17 +4575,71 @@ void TfrmMain::OnPhoneKey(int keyCode, int state)
 	}
 }
 
-int TfrmMain::OnPhonePagingTx(const char* target, const char* filename, const char* codecname)
+int TfrmMain::StartStream(AnsiString target, AnsiString file, AnsiString codec, unsigned int ptime, unsigned int &callUid)
 {
-	Call* call = Calls::GetCurrentCall();
-	if (call != NULL || pagingTx.active)
+	callUid = Call::INVALID_UID;
+	if (uaDisabled || appState == Callback::APP_INIT_FAILED || appState == Callback::APP_START_FAILED)
 	{
-		LOG("Could not start streaming - call or streaming already running\n");
+		LOG("Cannot start streaming: user agent is not running\n");
 		return -1;
 	}
-	/** \todo plugins: ptime selection for paging */
-	UA->PagingTx(target, filename, codecname, 20);
+	AnsiString targetError = PluginV2Methods::CheckStreamTarget(target);
+	if (targetError != "")
+	{
+		LOG("Cannot start streaming to \"%s\": %s\n", target.c_str(), targetError.c_str());
+		return -1;
+	}
+	if (ptime == 0)
+		ptime = 20;
+	if (ptime < 10 || ptime > 120)
+	{
+		LOG("Cannot start streaming: ptime %u out of range 10...120\n", ptime);
+		return -1;
+	}
+	if (codec == "")
+		codec = "PCMA";
+
+	Call* newCall = Calls::Alloc();
+	Call& call = *newCall;
+	call.isStream = true;
+	call.timestamp = Now();
+	call.incoming = false;
+	call.uri = target.Trim();
+	call.initialTarget = call.uri;
+	call.peerName = (file != "") ? ExtractFileName(file) : AnsiString("");
+	call.streamFile = file;
+	call.streamCodec = codec;
+	call.accountId = -1;
+	call.SetInitialState(Callback::CALL_STATE_OUTGOING);
+
+	int btnId;
+	if (Calls::AssignLineButton(newCall, true, btnId) != 0)
+	{
+		LOG("Cannot start streaming to %s: no free LINE button\n", call.uri.c_str());
+		Calls::RemoveByUid(newCall->uid);
+		return -1;
+	}
+	callUid = call.uid;
+	LOG("Starting stream %u to %s, source: %s, codec %s, ptime %u\n", callUid, call.uri.c_str(),
+		(file != "") ? file.c_str() : "audio input", codec.c_str(), ptime);
+	if (newCall == Calls::GetCurrentCall())
+		UpdateMainCallDisplay();
+	UA->PagingTx(callUid, call.uri, file, codec, ptime);
 	return 0;
+}
+
+int TfrmMain::OnPhonePagingTx(const char* target, const char* filename, const char* codecname)
+{
+	/** \todo plugins: ptime selection for paging */
+	unsigned int callUid;
+	return StartStream(target, filename, codecname, 20, callUid);
+}
+
+int TfrmMain::OnPluginPagingTx(AnsiString target, AnsiString file, AnsiString codec, unsigned int ptime, unsigned int &callUid)
+{
+	if (StartStream(target, file, codec, ptime, callUid) != 0)
+		return TSIP_ERR_NOT_AVAILABLE;
+	return TSIP_OK;
 }
 
 void TfrmMain::OnPhoneClearDial(void)

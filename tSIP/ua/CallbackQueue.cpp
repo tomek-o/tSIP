@@ -213,13 +213,14 @@ void CallbackQueue::ChangeMwiState(int newMsg, int oldMsg, int accountId)
 	fifo.push();
 }
 
-void CallbackQueue::ChangePagingTxState(Callback::paging_tx_state_e state)
+void CallbackQueue::ChangePagingTxState(unsigned int callUid, Callback::paging_tx_state_e state)
 {
 	ScopedLock<Mutex> lock(mutex);
 	Callback *cb = GetWriteable();
 	if (!cb)
 		return;
 	cb->type = Callback::PAGING_TX_STATE;
+	cb->callUid = callUid;
 	cb->paging_tx_state = state;
 	fifo.push();
 }

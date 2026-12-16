@@ -520,13 +520,19 @@ void PhoneInterface::UpdateMuteState(unsigned int callUid, int state)
 
 void PhoneInterface::UpdatePagingTxState(int state)
 {
-	ScopedLock<Mutex> lock(mutexInstances);
-
-	std::map<AnsiString, class PhoneInterface*>::iterator itinst;
-	for (itinst = instances.begin(); itinst != instances.end(); ++itinst)
 	{
-		itinst->second->SetPagingTxState(state);
+		ScopedLock<Mutex> lock(mutexInstances);
+
+		std::map<AnsiString, class PhoneInterface*>::iterator itinst;
+		for (itinst = instances.begin(); itinst != instances.end(); ++itinst)
+		{
+			itinst->second->SetPagingTxState(state);
+		}
 	}
+
+	Json::Value jv(Json::objectValue);
+	jv["state"] = state;
+	NotifyEventV2("paging_tx_state", jv);
 }
 
 void PhoneInterface::UpdateMwi(int accountId, unsigned int newMsg, unsigned int oldMsg)
@@ -1099,6 +1105,8 @@ Json::Value CallInfoToJson(const PhoneInterface::CallInfoV2 &info)
 		if (info.resolvedName != "")
 			jv["resolvedName"] = info.resolvedName.c_str();
 		jv["accountId"] = info.accountId;
+		if (info.isStream)
+			jv["stream"] = true;
 	}
 	return jv;
 }

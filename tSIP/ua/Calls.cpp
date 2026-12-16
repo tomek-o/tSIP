@@ -176,6 +176,7 @@ std::vector<Calls::CallInfo> Calls::GetCallsInfo(void)
 		info.incoming = call.incoming;
 		info.btnId = call.btnId;
 		info.state = call.GetState();
+		info.isStream = call.isStream;
 		ret.push_back(info);
 	}
 	return ret;
@@ -185,6 +186,25 @@ unsigned int Calls::Count(void)
 {
 	ScopedLock<Mutex> lock(mutex);
 	return entries.size();
+}
+
+unsigned int Calls::CountStreams(void)
+{
+	ScopedLock<Mutex> lock(mutex);
+	unsigned int count = 0;
+	std::map<unsigned int, Call>::iterator iter;
+	for (iter = entries.begin(); iter != entries.end(); ++iter)
+	{
+		if (iter->second.isStream)
+			count++;
+	}
+	return count;
+}
+
+unsigned int Calls::CountCalls(void)
+{
+	ScopedLock<Mutex> lock(mutex);
+	return entries.size() - CountStreams();
 }
 
 void Calls::ResumeHeldCallIfNoActive(void)
@@ -201,6 +221,8 @@ void Calls::ResumeHeldCallIfNoActive(void)
 		for (iter = entries.begin(); iter != entries.end(); ++iter)
 		{
 			const Call &call = iter->second;
+			if (call.isStream)
+				continue;	// stream does not make call "active" here
 			if (call.GetState() == Callback::CALL_STATE_INCOMING)
 				return;		// ringing: leave held call as it is
 			if (call.hold)
@@ -240,6 +262,12 @@ unsigned int Calls::CountIncoming(void)
 			count++;
 	}
 	return count;
+}
+
+bool Calls::HasLineButtons(void)
+{
+	ScopedLock<Mutex> lock(mutex);
+	return !lineButtonIds.empty();
 }
 
 int Calls::AssignLineButton(Call *call, bool outgoing, int &btnId)
@@ -292,7 +320,11 @@ int Calls::AssignLineButton(Call *call, bool outgoing, int &btnId)
 			{
 				call->btnId = id;
 				btnId = call->btnId;
-				if (Count() == 1)
+				// a new SIP call also becomes current if the current entry is an RTP stream:
+				// answer / talk / OK keys act on the call, not on the stream
+				const Call *current = GetCurrentCall();
+				bool replacesStream = (call->isStream == false && current != NULL && current != call && current->isStream);
+				if (Count() == 1 || replacesStream)
 				{
 					TProgrammableButton *btn = buttons.GetBtn(*iter);
 					if (btn)

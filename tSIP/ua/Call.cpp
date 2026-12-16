@@ -10,6 +10,7 @@
 #include "Globals.h"
 #include "Log.h"
 #include "common/TelecomUtils.h"
+#include <SysUtils.hpp>
 
 #include <ExtCtrls.hpp>
 
@@ -34,6 +35,8 @@ void Call::reset(void)
 
 void Call::setHold(bool state, bool automatic)
 {
+	if (isStream)
+		return;
 	if (connected == false && progress == false)
 	{
 		if (state)
@@ -159,6 +162,18 @@ void Call::ShowOnLineButton(void) const
 	TProgrammableButton *btn = buttons.GetBtn(btnId);
 	if (btn == NULL)
 		return;
+
+	if (isStream)
+	{
+		AnsiString caption = "Stream: " + uri;
+		btn->SetCaption(caption);
+		AnsiString caption2 = (streamFile != "") ? ExtractFileName(streamFile) : AnsiString("audio input");
+		caption2 += (state == Callback::CALL_STATE_ESTABLISHED) ? ", streaming" : ", starting";
+		if (mute)
+			caption2 += ", MUTE";
+		btn->SetCaption2(caption2);
+		return;
+	}
 
 	AnsiString caption;
 	AnsiString clip = GetClip(getPeerUri(), appSettings.Display.bUserOnlyClip);

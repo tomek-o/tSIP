@@ -92,6 +92,7 @@ int History::Read(CallbackGetContactName callbackGetContactName)
 		call.getInt("resolvedNamePriority", entry.resolvedNamePriority);
 
 		entry.incoming = call.get("incoming", "").asBool();
+		entry.stream = call.get("stream", false).asBool();
 		entry.time = call.get("time", 0).asInt();
 
 		entry.codecName = call.get("codecName", "").asString().c_str();
@@ -182,6 +183,8 @@ int History::Write(void)
 		jEntry["lastReplyLine"] = entry.lastReplyLine;
 
 		jEntry["incoming"] = entry.incoming;
+		if (entry.stream)
+			jEntry["stream"] = true;
 		jEntry["time"] = entry.time;
 		jEntry["timestamp"]["year"] = entry.timestamp.year;
 		jEntry["timestamp"]["month"] = entry.timestamp.month;

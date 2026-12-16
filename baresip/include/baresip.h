@@ -186,12 +186,13 @@ int call_play_stop(struct call *call);
 enum paging_tx_event {
 	PAGING_TX_STOPPED = 0
 };
-typedef int (paging_tx_h)(enum paging_tx_event ev);
+/** \param arg argument passed to paging_tx_alloc */
+typedef int (paging_tx_h)(enum paging_tx_event ev, struct paging_tx *tx, void *arg);
 int paging_tx_register_handler(paging_tx_h *pagingh);
 int paging_tx_alloc(struct paging_tx **txp,
 	const struct config *cfg, struct sa *addr,
 	const char* forced_src_mod, const char* forced_src_dev,
-	const char* codec, unsigned int ptime);
+	const char* codec, unsigned int ptime, void *arg);
 int paging_tx_start(struct paging_tx *tx);
 int paging_tx_hangup(struct paging_tx *tx);
 struct audio *paging_audio(const struct paging_tx *paging);

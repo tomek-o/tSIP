@@ -24,6 +24,7 @@
 #include "Branding.h"
 #include <assert.h>
 #include <map>
+#include <vector>
 
 #pragma package(smart_init)
 
@@ -74,8 +75,27 @@ namespace {
 	struct App {
 		uint32_t n_uas;       /**< Number of User Agents           */
 		bool terminating;     /**< Application is terminating flag */
-		struct paging_tx *paging_txp;
 	} app;
+
+	/** Paging TX streams (call subtype), key: call uid - UA thread only */
+	std::map<unsigned int, struct paging_tx*> streams;
+	struct paging_tx* findStream(unsigned int uid)
+	{
+		std::map<unsigned int, struct paging_tx*>::iterator iter = streams.find(uid);
+		if (iter != streams.end())
+			return iter->second;
+		return NULL;
+	}
+	/** Stop all streams; each one is removed from map by paging_tx_handler */
+	void hangupAllStreams(void)
+	{
+		std::vector<struct paging_tx*> txs;
+		std::map<unsigned int, struct paging_tx*>::iterator iter;
+		for (iter = streams.begin(); iter != streams.end(); ++iter)
+			txs.push_back(iter->second);
+		for (unsigned int i=0; i<txs.size(); i++)
+			paging_tx_hangup(txs[i]);
+	}
 
 	/** User agents, index = account id; NULL for disabled account
 		or account that could not be added */
@@ -232,12 +252,6 @@ static void ua_event_handler(struct ua *ua, enum ua_event ev,
 	{
 	case UA_EVENT_CALL_INCOMING:
 		{
-			if (app.paging_txp)
-			{
-				LOG("Denying incoming call (paging TX active)\n");
-				ua_hangup(ua, call, 486, "Busy Here");
-				break;
-			}
 			const char* initial_rx_invite = call_initial_rx_invite(call);
 			if (initial_rx_invite == NULL)
 				initial_rx_invite = "";
@@ -547,19 +561,25 @@ extern "C" int unsolicited_event_talk_handler(struct sipevent_sock *sock, const 
 }
 
 
-extern "C" int paging_tx_handler(enum paging_tx_event ev)
+extern "C" int paging_tx_handler(enum paging_tx_event ev, struct paging_tx *tx, void *arg)
 {
 	switch (ev)
 	{
-	case PAGING_TX_STOPPED:
-		if (app.paging_txp)
+	case PAGING_TX_STOPPED: {
+		unsigned int uid = (unsigned int)arg;
+		std::map<unsigned int, struct paging_tx*>::iterator iter = streams.find(uid);
+		if (iter == streams.end() || iter->second != tx)
 		{
-			struct paging_tx *txp = app.paging_txp;
-			app.paging_txp = NULL;
-			mem_deref(txp);
+			// not started (paging_tx_start failed) - owner derefs it
+			break;
 		}
-		UA_CB->ChangePagingTxState(Callback::PAGING_TX_ENDED);
+		streams.erase(iter);
+		mem_deref(tx);
+		// stream is a call subtype: closed like a call
+		UA_CB->ChangeCallState(uid, Callback::CALL_STATE_CLOSED, "", "", 0, -1, "", "", -1, "", "", "", "");
+		UA_CB->ChangePagingTxState(uid, Callback::PAGING_TX_ENDED);
 		break;
+	}
 	default:
 		assert(!"Unhandled paging TX message");
 	}
@@ -1232,10 +1252,7 @@ static void restart_cleanup(void)
 		UA_CB->ChangeCallState(iter->first, Callback::CALL_STATE_CLOSED, "", "", 0, -1, "", "", -1, "", "", "", "");
 	}
 	calls.clear();
-	if (app.paging_txp)
-	{
-		paging_tx_hangup(app.paging_txp);
-	}
+	hangupAllStreams();
 }
 
 extern "C" void control_handler(void)
@@ -1261,9 +1278,9 @@ extern "C" void control_handler(void)
 		{
 			restart_cleanup();
 		}
-		else if (app.paging_txp)
+		else
 		{
-			paging_tx_hangup(app.paging_txp);
+			hangupAllStreams();
 		}
 		quit(0);
 	}
@@ -1397,6 +1414,10 @@ extern "C" void control_handler(void)
 			else
 				DEBUG_INFO("MUTE: no audio stream for call\n");
 		}
+		else if (findStream(cmd.callUid))
+		{
+			audio_mute(paging_audio(findStream(cmd.callUid)), cmd.bEnabled);
+		}
 		break;
 	case Command::HANGUP:
 		if (cmdCall)
@@ -1406,13 +1427,15 @@ extern "C" void control_handler(void)
 			UA_CB->ChangeCallState(cmd.callUid, Callback::CALL_STATE_CLOSED, "", "", 0, -1, "", "", -1, "", "", "", "");
 			removeCall(cmd.callUid);
 		}
-		// hangup without a call (uid 0) stops the paging transmission; hanging up a call does not
-		if (cmd.callUid == 0 && app.paging_txp)
+		else if (findStream(cmd.callUid))
 		{
-			paging_tx_hangup(app.paging_txp);
-			//mem_deref(app.paging_txp);
-			//UA_CB->ChangePagingTxState(Callback::PAGING_TX_ENDED);
-			//app.paging_txp = NULL;
+			// CLOSED state is reported by paging_tx_handler
+			paging_tx_hangup(findStream(cmd.callUid));
+		}
+		else if (cmd.callUid == 0)
+		{
+			// hangup without a call (uid 0) stops all paging transmissions
+			hangupAllStreams();
 		}
 		break;
 	case Command::SET_MSG_LOGGING:
@@ -1511,6 +1534,8 @@ extern "C" void control_handler(void)
 		else
 		{
 			DEBUG_WARNING("PAGING_TX: no target port is set in configuration (%s)\n", cmd.target.c_str());
+			UA_CB->ChangeCallState(cmd.callUid, Callback::CALL_STATE_CLOSED, "", "", 0, -1, "", "", -1, "", "", "", "");
+			UA_CB->ChangePagingTxState(cmd.callUid, Callback::PAGING_TX_ENDED);
 			break;
 		}
 		//err = net_inet_pton(cmd.target.c_str(), &addr);
@@ -1518,6 +1543,8 @@ extern "C" void control_handler(void)
 		if (err)
 		{
 			DEBUG_WARNING("PAGING_TX: failed to convert target text (%s) to network address\n", cmd.target.c_str());
+			UA_CB->ChangeCallState(cmd.callUid, Callback::CALL_STATE_CLOSED, "", "", 0, -1, "", "", -1, "", "", "", "");
+			UA_CB->ChangePagingTxState(cmd.callUid, Callback::PAGING_TX_ENDED);
 			break;
 		}
 		const char* forced_src_mod = NULL;
@@ -1527,10 +1554,12 @@ extern "C" void control_handler(void)
 			forced_src_mod = "aufile";
             forced_src_dev = cmd.pagingTxWaveFile.c_str();
 		}
-		err = paging_tx_alloc(&tx, conf_config(), &addr, forced_src_mod, forced_src_dev, cmd.pagingTxCodec.c_str(), cmd.pagingTxPtime);
+		err = paging_tx_alloc(&tx, conf_config(), &addr, forced_src_mod, forced_src_dev, cmd.pagingTxCodec.c_str(), cmd.pagingTxPtime, (void*)cmd.callUid);
 		if (err)
 		{
 			DEBUG_WARNING("paging_tx_alloc failed (%m)\n", err);
+			UA_CB->ChangeCallState(cmd.callUid, Callback::CALL_STATE_CLOSED, "", "", 0, -1, "", "", -1, "", "", "", "");
+			UA_CB->ChangePagingTxState(cmd.callUid, Callback::PAGING_TX_ENDED);
 			break;
 		}
 		err = paging_tx_start(tx);
@@ -1538,11 +1567,15 @@ extern "C" void control_handler(void)
 		{
 			DEBUG_WARNING("paging_tx_start failed (%m)\n", err);
 			mem_deref(tx);
+			UA_CB->ChangeCallState(cmd.callUid, Callback::CALL_STATE_CLOSED, "", "", 0, -1, "", "", -1, "", "", "", "");
+			UA_CB->ChangePagingTxState(cmd.callUid, Callback::PAGING_TX_ENDED);
 		}
 		else
 		{
-			app.paging_txp = tx;
-			UA_CB->ChangePagingTxState(Callback::PAGING_TX_STARTED);			
+			streams[cmd.callUid] = tx;
+			softvol_meter_bind(paging_audio(tx), cmd.callUid);
+			UA_CB->ChangeCallState(cmd.callUid, Callback::CALL_STATE_ESTABLISHED, "", "", 0, -1, "", "", -1, "", "", cmd.pagingTxCodec, "");
+			UA_CB->ChangePagingTxState(cmd.callUid, Callback::PAGING_TX_STARTED);
 		}
 		break;
 	}
@@ -1552,9 +1585,9 @@ extern "C" void control_handler(void)
 		{
 			a = call_audio(cmdCall);
 		}
-		else if (app.paging_txp)
+		else if (findStream(cmd.callUid))
 		{
-        	a = paging_audio(app.paging_txp);
+			a = paging_audio(findStream(cmd.callUid));
 		}
 		if (a)
 		{

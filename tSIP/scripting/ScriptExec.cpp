@@ -185,6 +185,7 @@ Call* GetCall(lua_State *L)
 
 ScriptExec::CallbackSetCurrentAccount ScriptExec::onSetCurrentAccount = NULL;
 ScriptExec::CallbackCallOnAccount ScriptExec::onCallOnAccount = NULL;
+ScriptExec::CallbackStartStream ScriptExec::onStartStream = NULL;
 
 int ScriptExec::SetVariable(const char* name, const char* value)
 {
@@ -1405,6 +1406,37 @@ static int l_IsCallIncoming(lua_State* L)
 		return 1;
 	}
 	return 0;
+}
+
+static int l_IsCallStream(lua_State* L)
+{
+	Call* call = GetCall(L);
+	if (call)
+	{
+		lua_pushinteger( L, call->isStream );
+		return 1;
+	}
+	return 0;
+}
+
+static int l_StreamStart(lua_State* L)
+{
+	const char* target = lua_tostring(L, 1);
+	if (target == NULL)
+	{
+		LOG("Lua error: StreamStart: target == NULL\n");
+		return 0;
+	}
+	const char* file = (lua_gettop(L) >= 2) ? lua_tostring(L, 2) : NULL;
+	const char* codec = (lua_gettop(L) >= 3) ? lua_tostring(L, 3) : NULL;
+	unsigned int ptime = (lua_gettop(L) >= 4 && lua_isnumber(L, 4)) ? lua_tointeger(L, 4) : 20;
+	unsigned int callUid = 0;
+	int ret = -1;
+	if (ScriptExec::onStartStream)
+		ret = ScriptExec::onStartStream(target, file ? file : "", codec ? codec : "PCMA", ptime, callUid);
+	lua_pushnumber(L, ret);
+	lua_pushnumber(L, callUid);
+	return 2;
 }
 
 static int l_GetCallPeer(lua_State* L)
@@ -2816,6 +2848,8 @@ void ScriptExec::Run(const char* script)
 	lua_register2(L, ScriptImp::l_GetRecorderState, "GetRecorderState", "Check if recording is running for current or specified call", "Takes one, optional argument: call UID.");
 	lua_register2(L, ScriptImp::l_GetZrtpState, "GetZrtpState", "Get current state of ZRTP encryption for current or specified call", "Returns session ID, active/inactive state, SAS code, cipher, verification state and UID of the call. Takes one, optional argument: call UID.\nIn \"on encryption state\" script (GetExecSourceId() = ZRTP session ID) without argument it returns state of the call that session belongs to.");
 	lua_register2(L, ScriptImp::l_IsCallIncoming, "IsCallIncoming", "Check if current or specified call is incoming", "Takes one, optional argument: call UID.");
+	lua_register2(L, ScriptImp::l_IsCallStream, "IsCallStream", "Check if current or specified call is RTP stream (paging TX)", "Takes one, optional argument: call UID. Stream: GetCallPeer returns target (address:port).");
+	lua_register2(L, ScriptImp::l_StreamStart, "StreamStart", "Start RTP stream (paging TX, unicast / multicast)", "Arguments: target (\"address:port\", e.g. \"239.0.0.1:4000\"), optional: WAV file (full path, empty = audio input), codec (default \"PCMA\"), ptime (default 20).\nReturns: status (0 = success), call UID of the stream. Stream uses LINE button like a call, is stopped with Hangup(uid) (or HangupAll()).\nExample:\n    local status, uid = StreamStart(\"239.0.0.1:4000\", \"C:\\\\announcements\\\\gong.wav\")");
 	lua_register2(L, ScriptImp::l_GetCallPeer, "GetCallPeer", "Get number/URI of caller/callee from current or specified call", "Takes one, optional argument: call UID.");
 	lua_register2(L, ScriptImp::l_GetCallPeerName, "GetCallPeerName", "Get name of caller/callee from current or specified call", "Takes one, optional argument: call UID.\nReturns 0 results if the call is not found, otherwise 1 result: display name or (depending on settings) PAI display name.");
 	lua_register2(L, ScriptImp::l_GetCallInitialRxInvite, "GetCallInitialRxInvite", "Get full text of initial received INVITE", "Takes one, optional argument: call UID.");
@@ -2824,7 +2858,7 @@ void ScriptExec::Run(const char* script)
 	lua_register2(L, ScriptImp::l_GetCallDurationFromStart, "GetCallDurationFromStart", "Get time in ms from the call start/creation", "Returns milliseconds passed since call was created (call incoming event or making call).\nTakes one, optional argument: call UID.");
 	lua_register2(L, ScriptImp::l_GetCallDurationFromConfirmed, "GetCallDurationFromConfirmed", "Get time in ms from the call confirmation", "Returns milliseconds passed since call was confirmed.\nIf call was not confirmed or does not exist, nothing is returned.\nTakes one, optional argument: call UID.");
 	lua_register2(L, ScriptImp::l_GetContactName, "GetContactName", "Get number description from phonebook", "");
-	lua_register2(L, ScriptImp::l_GetStreamingState, "GetStreamingState", "Get current state of audio paging (\"streaming\") feature", "Returns 0 (idle) or 1 (actively sending paging audio). Not tied to a specific call - reflects the audio paging/broadcast feature shown as \"Streaming...\" in the main window, started via a \"paging TX\" button.");
+	lua_register2(L, ScriptImp::l_GetStreamingState, "GetStreamingState", "Get current state of audio paging (\"streaming\") feature", "Returns 0 (idle) or 1 (actively sending paging audio). Not tied to a specific call - reflects the audio paging/broadcast feature shown as \"Streaming...\" in the main window, started via a \"paging TX\" button. Multiple streams can be active - returns 1 if any stream is active.");
 	lua_register2(L, ScriptImp::l_GetAudioErrorCount, "GetAudioErrorCount", "Get number of audio device errors during the call", "Used to detect end-of-file event for wave input files. Takes one, optional argument: call UID.");
 
 	lua_register2(L, ScriptImp::l_GetCallStateName, "GetCallStateName", "Get the name of specified call state value", "");

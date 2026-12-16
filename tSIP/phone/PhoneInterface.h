@@ -221,12 +221,14 @@ public:
 		AnsiString peerName;	///< UTF-8
 		AnsiString resolvedName;	///< UTF-8, name from name provider plugin (empty if not resolved)
 		int accountId;
+		bool isStream;			///< RTP stream (paging TX): peerUri = target, peerName = source file name
 		CallInfoV2(void):
 			uid(0),
 			state(Callback::CALL_STATE_CLOSED),
 			hasDetails(false),
 			incoming(false),
-			accountId(0)
+			accountId(0),
+			isStream(false)
 		{}
 	};
 

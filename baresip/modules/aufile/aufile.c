@@ -13,6 +13,7 @@
 #include <baresip.h>
 #include <speex/speex_resampler.h>
 #include <assert.h>
+#include <string.h>
 
 #define DEBUG_MODULE "aufile"
 #define DEBUG_LEVEL 6
@@ -86,6 +87,12 @@ DWORD WINAPI play_thread(LPVOID arg)
 	uint64_t now, ts = tmr_jiffies();
 	struct ausrc_st *st = arg;
 	int16_t *source_samples = NULL;
+	/* resampling: input samples are kept between frames - with sample rate ratio that is not
+	   an integer (e.g. 11025 -> 8000 Hz) number of input samples per frame varies */
+	/* a bit more than needed for one frame; whole sample frames (all channels) */
+	unsigned ch = st->ch ? st->ch : 1;
+	unsigned source_fill = (st->in_samples_per_frame / ch + 2) * ch;
+	unsigned source_cnt = 0;
 	int16_t *sampv;
 
 	HANDLE timer;   /* Timer handle */
@@ -95,7 +102,7 @@ DWORD WINAPI play_thread(LPVOID arg)
 	li.HighPart = 0;
 
 	if (st->speex_state) {
-		source_samples = mem_alloc(st->in_samples_per_frame * 2, NULL);
+		source_samples = mem_alloc(source_fill * sizeof(int16_t), NULL);
 		if (!source_samples) {
 			return NULL;
 		}
@@ -146,24 +153,30 @@ DWORD WINAPI play_thread(LPVOID arg)
 			out_length = st->out_samples_per_frame;
 
 			if (st->speex_state) {
-				aubuf_read(st->aubuf, (uint8_t*)source_samples, st->in_samples_per_frame*sizeof(int16_t));
+				if (source_cnt < source_fill) {
+					aubuf_read(st->aubuf, (uint8_t*)(source_samples + source_cnt), (source_fill - source_cnt)*sizeof(int16_t));
+					source_cnt = source_fill;
+				}
+				/* speex: lengths per channel */
+				in_length = source_cnt / ch;
+				out_length = st->out_samples_per_frame / ch;
 
+				/* resampler consumes only input needed for out_length samples (in_length updated) */
 				speex_resampler_process_interleaved_int(st->speex_state,
 								source_samples, &in_length,
 								sampv, &out_length);
-			#if 0
-				if (in_length != st->in_samples_per_frame) {
-					DEBUG_INFO(LOG_PROMPT"in_length = %u, in_samples_per_frame = %d\n", in_length, st->in_samples_per_frame);
+				in_length *= ch;
+				out_length *= ch;
+				if (in_length > source_cnt)
+					in_length = source_cnt;
+				source_cnt -= in_length;
+				if (source_cnt > 0) {
+					memmove(source_samples, source_samples + in_length, source_cnt * sizeof(int16_t));
 				}
-			#endif
-				assert(in_length == st->in_samples_per_frame);
-			#if 0
-				if (out_length != st->out_samples_per_frame) {
-					DEBUG_INFO(LOG_PROMPT"in_length = %d, in_samples_per_frame = %d, out_length = %d, out_samples_per_frame = %d",
-						in_length, st->in_samples_per_frame, out_length, st->out_samples_per_frame);
+				if (out_length < st->out_samples_per_frame) {
+					/* should not happen with enough input; silence instead of stale samples */
+					memset(sampv + out_length, 0, (st->out_samples_per_frame - out_length) * sizeof(int16_t));
 				}
-			#endif
-				assert(out_length == st->out_samples_per_frame);
 			} else {
 				aubuf_read(st->aubuf, (uint8_t*)sampv, st->sampc*sizeof(int16_t));
 			}

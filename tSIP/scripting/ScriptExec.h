@@ -175,6 +175,9 @@ public:
 	static CallbackSetCurrentAccount onSetCurrentAccount;
 	typedef int (__closure *CallbackCallOnAccount)(AnsiString target, unsigned int &callUid, int accountId);
 	static CallbackCallOnAccount onCallOnAccount;
+	/** \brief Start RTP stream (paging TX, call subtype); file: full path, empty = audio input; returns 0 on success */
+	typedef int (__closure *CallbackStartStream)(AnsiString target, AnsiString file, AnsiString codec, unsigned int ptime, unsigned int &callUid);
+	static CallbackStartStream onStartStream;
 private:
 	ScriptContext context;
 };

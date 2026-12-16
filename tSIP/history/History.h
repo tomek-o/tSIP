@@ -53,6 +53,9 @@ public:
 		}
 
 		bool incoming;
+		/** \brief RTP stream (paging TX, call subtype): uri = target (address:port),
+			peerName = source (WAV file name, empty = audio input) */
+		bool stream;
 		int time;	///< call time in seconds (starting from CONFIRMED state)
 
 		AnsiString codecName;
@@ -70,6 +73,7 @@ public:
 			resolvedNamePriority(0),
 			accountId(-1),
 			incoming(false),
+			stream(false),
 			time(0),
 			lastScode(0)
 		{}

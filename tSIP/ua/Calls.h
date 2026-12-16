@@ -19,6 +19,7 @@ namespace Calls
 		bool incoming;
 		int btnId;
 		Callback::ua_state_e state;
+		bool isStream;
 	};
 
 	Call* Alloc(void);
@@ -33,8 +34,15 @@ namespace Calls
 	void Clear(void);
 	std::vector<unsigned int> GetUids(void);
 	std::vector<CallInfo> GetCallsInfo(void);
+	/** \brief Number of all entries: calls and streams (Call::isStream) */
 	unsigned int Count(void);
+	/** \brief Number of calls (SIP), streams not included */
+	unsigned int CountCalls(void);
+	/** \brief Number of streams (paging TX) */
+	unsigned int CountStreams(void);
 	unsigned int CountIncoming(void);
+	/** \brief Multi-call configuration (LINE buttons) */
+	bool HasLineButtons(void);
 	/** \brief After a call ended: resume the held call if it is the only one left and
 		no call is active or ringing (more than one held call is left alone)
 	*/

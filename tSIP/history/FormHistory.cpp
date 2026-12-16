@@ -190,7 +190,11 @@ void __fastcall TfrmHistory::lvHistoryData(TObject *Sender, TListItem *Item)
 		entry.timestamp.hour, entry.timestamp.min, entry.timestamp.sec);
 	Item->Caption = ts;
 
-	if (conf.usePaiForDisplayIfAvailable && entry.paiUri != "")
+	if (entry.stream)
+	{
+		Item->SubItems->Add(AnsiString("Stream: ") + (entry.peerName != "" ? entry.peerName : AnsiString("audio input")));
+	}
+	else if (conf.usePaiForDisplayIfAvailable && entry.paiUri != "")
 	{
 		AnsiString contactName = entry.paiContactName;
 		if (contactName == "")
@@ -288,6 +292,10 @@ void __fastcall TfrmHistory::lvHistoryDblClick(TObject *Sender)
 		return;
 	}
 
+	if (entry->stream)
+	{
+		return;	// RTP stream: nothing to call back
+	}
 	AnsiString uri = getDefaultUri(entry);
 	unsigned int callUid;
 	// call back / redial using the same account as original call
@@ -586,6 +594,11 @@ void __fastcall TfrmHistory::popupHistoryPopup(TObject *Sender)
 		miRecordFile->Visible = Branding::recording && (entry->recordFile != "");
 	}
 	miMessage->Visible = appSettings.uaConf.messages.enabled;
+	// RTP stream: target is an address:port, not a SIP number
+	bool sip = (entry == NULL || entry->stream == false);
+	miAddEditPhonebook->Enabled = sip;
+	miHttpQuery->Enabled = sip;
+	miMessage->Enabled = sip;
 }
 //---------------------------------------------------------------------------
 

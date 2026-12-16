@@ -30,7 +30,8 @@ public:
 	void ChangeDlgInfoState(int id, const struct dialog_data *ddata, unsigned int ddata_cnt);
 	void ChangePresenceState(int id, int state, const char *note);
 	void ChangeMwiState(int newMsg, int oldMsg, int accountId = 0);
-	void ChangePagingTxState(Callback::paging_tx_state_e state);
+	/** \brief Paging TX (stream) started / ended; callUid: uid of stream (call subtype) */
+	void ChangePagingTxState(unsigned int callUid, Callback::paging_tx_state_e state);
 	void NotifyEventTalk(void);
 	void SetCallData(AnsiString initialRxInvite);
 	void NotifyAudioError(int callUid, int errorCode, AnsiString text);

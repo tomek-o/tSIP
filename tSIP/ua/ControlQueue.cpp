@@ -359,13 +359,14 @@ void ControlQueue::RecordPause(unsigned int callUid)
 	fifo.push();
 }
 
-void ControlQueue::PagingTx(AnsiString target, AnsiString pagingTxWaveFile, AnsiString codec, unsigned int ptime)
+void ControlQueue::PagingTx(unsigned int callUid, AnsiString target, AnsiString pagingTxWaveFile, AnsiString codec, unsigned int ptime)
 {
 	ScopedLock<Mutex> lock(mutex);
 	Command *cmd = GetWriteable();
 	if (!cmd)
 		return;
 	cmd->type = Command::PAGING_TX;
+	cmd->callUid = callUid;
 	cmd->target = target;
 	cmd->pagingTxWaveFile = pagingTxWaveFile;
 	cmd->pagingTxCodec = codec;

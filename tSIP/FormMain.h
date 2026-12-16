@@ -259,6 +259,13 @@ private:
 	std::list<PhoneInterface *> phones;
 	void OnPhoneKey(int keyCode, int state);
 	int OnPhonePagingTx(const char* target, const char* filename, const char* codecname);
+	/** \brief Start RTP stream (paging TX, call subtype) - needs free LINE button
+		(or no call / stream at all in single-call configuration)
+		\param file WAV file (full path), empty = default audio source
+		\return 0 on success
+	*/
+	int StartStream(AnsiString target, AnsiString file, AnsiString codec, unsigned int ptime, unsigned int &callUid);
+	int OnPluginPagingTx(AnsiString target, AnsiString file, AnsiString codec, unsigned int ptime, unsigned int &callUid);
 	void OnPhoneClearDial(void);
 	int OnGetNumberDescription(const char* number, char* description, int descriptionSize);
 

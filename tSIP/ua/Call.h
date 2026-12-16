@@ -20,6 +20,15 @@ struct Call
 	enum { INVALID_UID = 0 };
 
 	unsigned int uid;
+	/** \brief Call subtype: RTP stream (paging TX, unicast / multicast) - no SIP dialog;
+		uri = target ("address:port"), peerName = source (WAV file name, empty: default audio source);
+		can be selected (LINE button), hung up, muted, audio source can be changed;
+		SIP related functions (answer, hold, transfer, DTMF, recording...) skip it;
+		added to call history with History::Entry::stream set (not used for redial)
+	*/
+	bool isStream;
+	AnsiString streamFile;		///< full path of WAV file, empty = default audio source
+	AnsiString streamCodec;
 	int accountId;		///< account (index in settings) used by call
 	bool incoming;
 	bool progress;	// early media
@@ -96,6 +105,7 @@ public:
 
 	Call(void):
 		uid(0),
+		isStream(false),
 		accountId(0),
 		incoming(false),
 		progress(false),

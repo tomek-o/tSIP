@@ -132,7 +132,7 @@ struct TSIP_HOST_API
 		- "GetHistory": {"limit":20, "filter":"all|incoming|outgoing|missed", "search":"..."}
 			(all optional) -> {"entries":[{"timestamp","incoming","missed","duration",
 			"uri","peerName", optional: "contactName","resolvedName","paiUri","paiPeerName","lastSipCode","reason",
-			"accountId"}]},
+			"accountId", "stream" (true for RTP stream: uri = address:port, not a number to call)}]},
 			newest first; limit up to 200
 		- "RestartPlugin": {} - host calls plugin Stop() and Start() later (asynchronously,
 			from main thread, after Invoke returns), e.g. to apply settings changed in
@@ -161,6 +161,19 @@ struct TSIP_HOST_API
 			call switched to WAV file from <profile>\audio or <profile> (name only, no path)
 			-> {"uid","file","audioErrorCount"}; end of file increments audioErrorCount;
 			end of this file never disconnects the call (regardless of settings)
+		- "PagingTx": {"target":"239.0.0.1:4000", "file":"name.wav", "codec":"PCMA", "ptime":20}
+			(file, codec, ptime optional) -> {"uid","file"} - start paging (RTP streaming, unicast
+			or multicast) as PAGING_TX button; target: IP address:port (port 1...65535);
+			file: WAV, name or relative path (without "..") in <profile>\audio or <profile>, or full
+			path (with drive or \\server\share), empty = default audio source; streaming of a file ends
+			at end of file; ptime 10...120. Codec and address are checked when stream is started:
+			on error the stream ends (call_state CLOSED without ESTABLISHED).
+			Stream is a call subtype: it uses LINE button (TSIP_ERR_NOT_AVAILABLE if there is no
+			free one; without LINE buttons: if there is any call / stream), is reported by GetCalls
+			and "call_state" (ESTABLISHED when started, CLOSED when ended) with "stream": true
+			(peer = target, peerName = file name), is stopped with Hangup, Mute and SetAudioInput
+			work for it; SIP related methods (Hold, Transfer, SendDtmf, ...) return
+			TSIP_ERR_NOT_AVAILABLE for it
 		- "GetCallAudioState": {"uid":N} -> {"uid","audioErrorCount","rxLevel"}; rxLevel: peak
 			absolute value of received audio samples over last ~100 ms (0..32767, linear)
 		- "GetCallInvite": {"uid":N} (uid optional) -> {"uid","incoming","invite"}; invite: full text
@@ -269,11 +282,12 @@ struct TSIP_PLUGIN_API
 		\param json event data as JSON object (UTF-8)
 
 		Events:
-		- "call_state": {"uid","state","stateName","incoming","peer","peerName"}
+		- "call_state": {"uid","state","stateName","incoming","peer","peerName", "stream":true (RTP stream only)}
 		- "registration": {"accountId","state","stateName"}
 		- "mwi": {"accountId","newMsg","oldMsg"}
 		- "presence": {"accountId","active","open","note"} - presence published by the user was changed
 			(PUBLISH window: requested or withdrawn); same fields as GetPresence
+		- "paging_tx_state": {"state"} - any stream (paging TX) active (1) / no stream active (0)
 		- "main_page": {"pageId","visible"} - page added with AddMainPage was shown / hidden (tab selected / other tab selected)
 		- "resolve_name": {"requestId","uid","incoming","number","uri","peerName"} - sent only to plugins
 			declaring name provider capability in metadata:

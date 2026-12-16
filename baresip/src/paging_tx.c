@@ -55,7 +55,7 @@ static void paging_tx_stream_stop(struct paging_tx *tx)
 	audio_stop(tx->audio);
 
 	if (handler) {
-    	handler(PAGING_TX_STOPPED);
+    	handler(PAGING_TX_STOPPED, tx, tx->arg);
 	}
 }
 
@@ -115,7 +115,7 @@ static void audio_error_handler(int err, const char *str, void *arg)
  * \param addr destination address to transmit to
  * @return 0 if success, otherwise errorcode
  */
-int paging_tx_alloc(struct paging_tx **txp, const struct config *cfg, struct sa *addr, const char* forced_src_mod, const char* forced_src_dev, const char* codec, unsigned int ptime)
+int paging_tx_alloc(struct paging_tx **txp, const struct config *cfg, struct sa *addr, const char* forced_src_mod, const char* forced_src_dev, const char* codec, unsigned int ptime, void *arg)
 {
 	struct paging_tx *tx;
 	int err = 0;
@@ -129,6 +129,7 @@ int paging_tx_alloc(struct paging_tx **txp, const struct config *cfg, struct sa 
 	MAGIC_INIT(tx);
 
 	tx->target = *addr;
+	tx->arg = arg;
 
 	tx->srate = 8000;	// default; G722 also uses 8000 value for historical reasons
 	tx->ch = 1;
@@ -197,6 +198,12 @@ int paging_tx_start(struct paging_tx *tx)
     }
 	tx->time_start = time(NULL);
 	stream_reset(tx->str);
+	if (!err && tx->stopping) {
+		/* audio source failed already while starting (error handler called):
+		   report as start failure, the owner frees tx */
+		DEBUG_WARNING("audio source stopped while starting\n");
+		err = EIO;
+	}
 	return err;
 }
 

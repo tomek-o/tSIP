@@ -52,8 +52,9 @@ public:
 	/** \brief Start transmitting RTP to specified targee
 		\param target address IP + port
 		\param pagingTxWaveFile audio file to be transmitted; if not specified default audio source is used
+		\param callUid uid allocated for stream (stream is a call subtype, Call::isStream)
 	*/
-	void PagingTx(AnsiString target, AnsiString pagingTxWaveFile, AnsiString codec, unsigned int ptime);
+	void PagingTx(unsigned int callUid, AnsiString target, AnsiString pagingTxWaveFile, AnsiString codec, unsigned int ptime);
 	/** \brief Change audio source device for call
 	*/
 	void SwitchAudioSource(unsigned int callUid, AnsiString audioMod, AnsiString audioDev);

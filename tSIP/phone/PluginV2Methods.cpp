@@ -117,6 +117,8 @@ int GetHistory(const Json::Value &params, Json::Value &result)
 		jv["incoming"] = entry.incoming;
 		jv["missed"] = missed;
 		jv["duration"] = entry.time;
+		if (entry.stream)
+			jv["stream"] = true;	// RTP stream: uri = address:port, not a number to call
 		if (entry.accountId >= 0)
 			jv["accountId"] = entry.accountId;
 		jv["uri"] = ToUtf8(entry.uri);
@@ -198,7 +200,7 @@ int SendDtmf(const Json::Value &params, Json::Value &result)
 		digits[i] = c;
 	}
 	unsigned int callUid = params.get("uid", 0).asUInt();
-	if (!PluginV2Methods::ResolveCallUid(callUid))
+	if (!PluginV2Methods::ResolveSipCallUid(callUid, result))
 		return TSIP_ERR_NOT_AVAILABLE;
 	Call *call = Calls::FindByUid(callUid);
 	if (!call->connected && !call->progress)
@@ -216,7 +218,7 @@ int Hold(const Json::Value &params, Json::Value &result)
 	if (!params["state"].isBool())
 		return TSIP_ERR_INVALID_ARG;
 	unsigned int callUid = params.get("uid", 0).asUInt();
-	if (!PluginV2Methods::ResolveCallUid(callUid))
+	if (!PluginV2Methods::ResolveSipCallUid(callUid, result))
 		return TSIP_ERR_NOT_AVAILABLE;
 	Call *call = Calls::FindByUid(callUid);
 	call->setHold(params["state"].asBool());
@@ -231,7 +233,7 @@ int Transfer(const Json::Value &params, Json::Value &result)
 	if (!params["target"].isString() || params["target"].asString().empty())
 		return TSIP_ERR_INVALID_ARG;
 	unsigned int callUid = params.get("uid", 0).asUInt();
-	if (!PluginV2Methods::ResolveCallUid(callUid))
+	if (!PluginV2Methods::ResolveSipCallUid(callUid, result))
 		return TSIP_ERR_NOT_AVAILABLE;
 	UA->Transfer(callUid, ::Utf8ToAnsi(params["target"].asString().c_str()));
 	return TSIP_OK;
@@ -245,7 +247,7 @@ int AttendedTransfer(const Json::Value &params, Json::Value &result)
 	if (!params["targetUid"].isIntegral())
 		return TSIP_ERR_INVALID_ARG;
 	unsigned int targetUid = params["targetUid"].asUInt();
-	if (!PluginV2Methods::ResolveCallUid(callUid) || targetUid == 0 || !PluginV2Methods::ResolveCallUid(targetUid) || callUid == targetUid)
+	if (!PluginV2Methods::ResolveSipCallUid(callUid, result) || targetUid == 0 || !PluginV2Methods::ResolveSipCallUid(targetUid, result) || callUid == targetUid)
 	{
 		result["error"] = "two different existing calls required";
 		return TSIP_ERR_NOT_AVAILABLE;
@@ -255,6 +257,7 @@ int AttendedTransfer(const Json::Value &params, Json::Value &result)
 }
 
 PluginV2Methods::CallbackStartRecording callbackStartRecording = NULL;
+PluginV2Methods::CallbackPagingTx callbackPagingTx = NULL;
 
 /** params: uid (optional), state (bool, required) */
 int Mute(const Json::Value &params, Json::Value &result)
@@ -276,7 +279,7 @@ int Sidetone(const Json::Value &params, Json::Value &result)
 	if (!params["state"].isBool())
 		return TSIP_ERR_INVALID_ARG;
 	unsigned int callUid = params.get("uid", 0).asUInt();
-	if (!PluginV2Methods::ResolveCallUid(callUid))
+	if (!PluginV2Methods::ResolveSipCallUid(callUid, result))
 		return TSIP_ERR_NOT_AVAILABLE;
 	Call *call = Calls::FindByUid(callUid);
 	int level = params.get("level", static_cast<int>(call->sidetoneLevel)).asInt();
@@ -298,7 +301,7 @@ int StartRecording(const Json::Value &params, Json::Value &result)
 	if (!callbackStartRecording)
 		return TSIP_ERR_NOT_AVAILABLE;
 	unsigned int callUid = params.get("uid", 0).asUInt();
-	if (!PluginV2Methods::ResolveCallUid(callUid))
+	if (!PluginV2Methods::ResolveSipCallUid(callUid, result))
 		return TSIP_ERR_NOT_AVAILABLE;
 	Call *call = Calls::FindByUid(callUid);
 	if (!call->recording)
@@ -690,7 +693,7 @@ int SetButtonSettings(const Json::Value &params, Json::Value &result)
 int SetAudio(const Json::Value &params, Json::Value &result, bool out)
 {
 	unsigned int callUid = params.get("uid", 0).asUInt();
-	if (!PluginV2Methods::ResolveCallUid(callUid))
+	if (!(out ? PluginV2Methods::ResolveSipCallUid(callUid, result) : PluginV2Methods::ResolveCallUid(callUid)))
 		return TSIP_ERR_NOT_AVAILABLE;
 	AnsiString mod, dev;
 	if (params.get("configured", false).asBool())
@@ -758,7 +761,7 @@ int PlayAudioFile(const Json::Value &params, Json::Value &result)
 		return TSIP_ERR_INVALID_ARG;
 	}
 	unsigned int callUid = params.get("uid", 0).asUInt();
-	if (!PluginV2Methods::ResolveCallUid(callUid))
+	if (!PluginV2Methods::ResolveSipCallUid(callUid, result))
 		return TSIP_ERR_NOT_AVAILABLE;
 	AnsiString full = Paths::GetProfileDir() + "\\audio\\" + name;
 	if (!FileExists(full))
@@ -791,12 +794,103 @@ int GetCallAudioState(const Json::Value &params, Json::Value &result)
 	return TSIP_OK;
 }
 
+/** params: target (required, "address:port", e.g. "239.0.0.1:4000"), file (optional: WAV file
+	name from <profile>\audio or <profile>, or full path; empty / missing = default audio source),
+	codec (optional, default "PCMA"), ptime (optional, default 20)
+	Starts paging (RTP streaming) as PAGING_TX button; stream is a call subtype, uses LINE button,
+	stopped with Hangup; streaming of a file ends at end of file.
+	TSIP_ERR_NOT_AVAILABLE if stream cannot be started (no free LINE button).
+	-> {"uid", "file": full path}; state changes: "call_state" event with "stream": true
+*/
+int PagingTx(const Json::Value &params, Json::Value &result)
+{
+	if (!callbackPagingTx)
+		return TSIP_ERR_NOT_AVAILABLE;
+	if (!params["target"].isString())
+		return TSIP_ERR_INVALID_ARG;
+	AnsiString target = ::Utf8ToAnsi(params["target"].asString().c_str()).Trim();
+	AnsiString targetError = PluginV2Methods::CheckStreamTarget(target);
+	if (targetError != "")
+	{
+		result["error"] = targetError.c_str();
+		return TSIP_ERR_INVALID_ARG;
+	}
+	AnsiString full;
+	if (params["file"].isString() && params["file"].asString() != "")
+	{
+		AnsiString name = ::Utf8ToAnsi(params["file"].asString().c_str());
+		if (LowerCase(ExtractFileExt(name)) != ".wav")
+		{
+			result["error"] = "file: WAV file expected";
+			return TSIP_ERR_INVALID_ARG;
+		}
+		bool absolute = (ExtractFileDrive(name) != "");	// "C:\..." or "\\server\share\..."
+		if (absolute)
+		{
+			full = name;
+		}
+		else
+		{
+			// relative: inside <profile>\audio or <profile>, no ".." path elements
+			AnsiString rest = name;
+			bool parentRef = false;
+			while (rest != "")
+			{
+				int pos = 0;
+				for (int i = 1; i <= rest.Length(); i++)
+				{
+					if (rest[i] == '\\' || rest[i] == '/')
+					{
+						pos = i;
+						break;
+					}
+				}
+				AnsiString element = pos ? rest.SubString(1, pos - 1) : rest;
+				if (element == "..")
+					parentRef = true;
+				rest = pos ? rest.SubString(pos + 1, rest.Length() - pos) : AnsiString("");
+			}
+			if (parentRef || name[1] == '\\' || name[1] == '/' || name.Pos(":"))
+			{
+				result["error"] = "file: name relative to <profile>\\audio or <profile> (without \"..\") or full path expected";
+				return TSIP_ERR_INVALID_ARG;
+			}
+			full = Paths::GetProfileDir() + "\\audio\\" + name;
+			if (!FileExists(full))
+				full = Paths::GetProfileDir() + "\\" + name;
+		}
+		if (!FileExists(full))
+		{
+			result["error"] = "file not found";
+			return TSIP_ERR_NOT_AVAILABLE;
+		}
+	}
+	AnsiString codec = ::Utf8ToAnsi(params.get("codec", "PCMA").asString().c_str());
+	if (codec == "")
+		codec = "PCMA";
+	int ptime = params.get("ptime", 20).asInt();
+	if (ptime < 10 || ptime > 120)
+	{
+		result["error"] = "ptime: 10...120 expected";
+		return TSIP_ERR_INVALID_ARG;
+	}
+	if (full != "")
+		result["file"] = ToUtf8(full);
+	unsigned int callUid = 0;
+	int status = callbackPagingTx(target, full, codec, ptime, callUid);
+	if (status == TSIP_OK)
+		result["uid"] = callUid;
+	else
+		result["error"] = "could not start stream (no free LINE button?)";
+	return status;
+}
+
 /** params: uid (optional) -> {"uid", "incoming", "invite": full text of initial received INVITE
 	(raw SIP message as received, empty for outgoing call)} */
 int GetCallInvite(const Json::Value &params, Json::Value &result)
 {
 	unsigned int callUid = params.get("uid", 0).asUInt();
-	if (!PluginV2Methods::ResolveCallUid(callUid))
+	if (!PluginV2Methods::ResolveSipCallUid(callUid, result))
 		return TSIP_ERR_NOT_AVAILABLE;
 	Call *call = Calls::FindByUid(callUid);
 	result["uid"] = callUid;
@@ -864,7 +958,7 @@ int SendCustomRequest(const Json::Value &params, Json::Value &result)
 	else
 	{
 		unsigned int callUid = params.get("uid", 0).asUInt();
-		if (!PluginV2Methods::ResolveCallUid(callUid))
+		if (!PluginV2Methods::ResolveSipCallUid(callUid, result))
 			return TSIP_ERR_NOT_AVAILABLE;
 		status = UaCustomRequests::SendCustomCallRequest(requestUid, callUid, method.c_str(), headerLines);
 		result["uid"] = callUid;
@@ -995,6 +1089,45 @@ bool PluginV2Methods::HeadersToLines(const Json::Value &headers, AnsiString &lin
 void PluginV2Methods::SetCallbackStartRecording(CallbackStartRecording cb)
 {
 	callbackStartRecording = cb;
+}
+
+AnsiString PluginV2Methods::CheckStreamTarget(AnsiString target)
+{
+	target = target.Trim();
+	const char* expected = "target: address:port expected, e.g. 239.0.0.1:4000";
+	int colon = target.LastDelimiter(":");
+	if (colon <= 1 || colon == target.Length())
+		return expected;
+	AnsiString port = target.SubString(colon + 1, target.Length() - colon);
+	for (int i = 1; i <= port.Length(); i++)
+	{
+		if (port[i] < '0' || port[i] > '9')
+			return expected;
+	}
+	int portVal = StrToIntDef(port, 0);
+	if (port.Length() > 5 || portVal < 1 || portVal > 65535)
+		return "target: port 1...65535 expected";
+	return "";
+}
+
+void PluginV2Methods::SetCallbackPagingTx(CallbackPagingTx cb)
+{
+	callbackPagingTx = cb;
+}
+
+bool PluginV2Methods::ResolveSipCallUid(unsigned int &callUid, Json::Value &result)
+{
+	if (!ResolveCallUid(callUid))
+		return false;
+	Call *call = Calls::FindByUid(callUid);
+	if (call == NULL)
+		return false;
+	if (call->isStream)
+	{
+		result["error"] = "not available for RTP stream";
+		return false;
+	}
+	return true;
 }
 
 namespace {
@@ -1222,6 +1355,8 @@ int PluginV2Methods::Execute(const AnsiString &method, const Json::Value &params
 		return Transfer(params, result);
 	if (method == "AttendedTransfer")
 		return AttendedTransfer(params, result);
+	if (method == "PagingTx")
+		return PagingTx(params, result);
 	return TSIP_ERR_UNKNOWN_METHOD;
 }
 
