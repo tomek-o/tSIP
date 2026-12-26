@@ -306,7 +306,10 @@ void Settings::UpdateFromJsonValue(const Json::Value &root)
 
 	{
 		const Json::Value &accounts = root["Accounts"];
-		unsigned int count = 1;
+		// without "Accounts" (partial update / patch) the current list is not changed
+		unsigned int count = uaConf.accounts.size();
+		if (accounts.type() == Json::arrayValue)
+			count = 1;
 		if (accounts.type() == Json::arrayValue && accounts.size() > 1)
 			count = std::min((unsigned int)UaConf::MAX_ACCOUNTS, accounts.size());
 		uaConf.accounts.resize(count);

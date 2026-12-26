@@ -1544,5 +1544,6 @@ Version 0.4.3
 		- FIXED: every v2 plugin was treated as name provider, even without capabilities.nameProvider in its metadata
 	- FIXED: WAV file with sample rate that is not a multiple of codec rate (e.g. 11025, 22050, 44100 Hz) used as audio source (call, RTP streaming): assertion failed in aufile.c (debug build) / slightly wrong timing (release build); stereo WAV with resampling: buffer overflow
 	- FIXED: RTP streaming: stream could not be stopped if its audio source failed already while starting
+	- FIXED: settings patch / partial update without "Accounts" section removed all accounts except the first one
 */
 
