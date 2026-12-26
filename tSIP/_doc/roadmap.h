@@ -98,8 +98,6 @@ test multiple calls recording
 switch automatically to line with new incoming call if there is only one call
 switch automatically to line with new outgoing call if there is only one call
 
-support for multiple simultaneous RTP streaming - treat streaming as call
-
 FIX hang (maybe just long timeout) when using rtsp from non-existing address as video source 
 
 - VP8, VP9 - could ffmpeg be used? but encoders are currently not compiled into dlls
