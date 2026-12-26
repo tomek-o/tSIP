@@ -17,6 +17,9 @@ public:
 	AnsiString backgroundImage;
 	bool backgroundImageTransparent;
 	int backgroundColor;
+	/** Main and tray notifier containers: window shape follows the background bitmap
+		(main window has to be borderless, tray notifier gets borderless with this option) */
+	bool windowShapeFromBackground;
 	
 	ButtonContainerConf(void);
 
@@ -24,7 +27,8 @@ public:
 		return (
 			backgroundImage == right.backgroundImage &&
 			backgroundImageTransparent == right.backgroundImageTransparent &&
-			backgroundColor == right.backgroundColor
+			backgroundColor == right.backgroundColor &&
+			windowShapeFromBackground == right.windowShapeFromBackground
 		);
 	}
 	bool operator!=(const ButtonContainerConf& right) const {

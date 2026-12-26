@@ -55,6 +55,8 @@ public:
 	void UpdatePopupSettings(void);
 	void ApplyConfig(void);
 	void UpdateBackgroundImage(AnsiString file, bool transparent);
+	/** Main / tray notifier container: apply / remove window region according to the background bitmap */
+	void UpdateWindowShape(void);
 	void UpdateMovingFrameCaption(void);
 	TPanel* GetButtonParent(void) {
 		return panelMain;
@@ -64,6 +66,11 @@ private:	// User declarations
 	CallbackSetKeepForeground callbackSetKeepForeground;
 	bool useContextMenu;
 	AnsiString lastImage;
+
+	bool shapeApplied;
+	bool borderRemoved;			///< tray notifier border removed because of the shape option
+	AnsiString shapeKey;		///< parameters of the applied window region
+	void __fastcall ContainerResize(TObject *Sender);
 
 	int scalingPercentage;
 

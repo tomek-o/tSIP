@@ -4,8 +4,8 @@ object frmButtonContainerConf: TfrmButtonContainerConf
   BorderIcons = [biSystemMenu, biMinimize]
   BorderStyle = bsSingle
   Caption = 'Button container configuration'
-  ClientHeight = 144
-  ClientWidth = 407
+  ClientHeight = 168
+  ClientWidth = 460
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
@@ -34,13 +34,13 @@ object frmButtonContainerConf: TfrmButtonContainerConf
     Caption = 'Background color'
   end
   object shColorBackground: TShape
-    Left = 351
+    Left = 404
     Top = 77
     Width = 41
     Height = 21
   end
   object lblColorPreview: TLabel
-    Left = 298
+    Left = 351
     Top = 80
     Width = 38
     Height = 13
@@ -68,17 +68,17 @@ object frmButtonContainerConf: TfrmButtonContainerConf
   end
   object pnlBottom: TPanel
     Left = 0
-    Top = 107
-    Width = 407
+    Top = 131
+    Width = 460
     Height = 37
     Align = alBottom
     BevelOuter = bvNone
     TabOrder = 4
     DesignSize = (
-      407
+      460
       37)
     object btnCancel: TButton
-      Left = 323
+      Left = 376
       Top = 6
       Width = 75
       Height = 25
@@ -88,7 +88,7 @@ object frmButtonContainerConf: TfrmButtonContainerConf
       OnClick = btnCancelClick
     end
     object btnApply: TButton
-      Left = 234
+      Left = 287
       Top = 6
       Width = 75
       Height = 25
@@ -101,12 +101,12 @@ object frmButtonContainerConf: TfrmButtonContainerConf
   object edBackgroundBitmap: TEdit
     Left = 105
     Top = 29
-    Width = 256
+    Width = 309
     Height = 21
     TabOrder = 0
   end
   object btnSelectBackgroundBitmap: TButton
-    Left = 367
+    Left = 420
     Top = 29
     Width = 25
     Height = 21
@@ -138,12 +138,20 @@ object frmButtonContainerConf: TfrmButtonContainerConf
   object chbBackgroundImageTransparent: TCheckBox
     Left = 8
     Top = 56
-    Width = 390
+    Width = 443
     Height = 17
     Caption = 
       'Make background image transparent (transparent color from left-t' +
       'op pixel)'
     TabOrder = 5
+  end
+  object chbWindowShape: TCheckBox
+    Left = 8
+    Top = 104
+    Width = 443
+    Height = 17
+    Caption = 'Window shape from bitmap (borderless; left-top pixel color = transparency key)'
+    TabOrder = 6
   end
   object openDialog: TOpenDialog
     Options = [ofHideReadOnly, ofNoChangeDir, ofEnableSizing]

@@ -14,6 +14,9 @@
 #include "UaMain.h"
 #include "Log.h"
 #include <algorithm>
+#include <memory>
+#include <utility>
+#include <vector>
 //---------------------------------------------------------------------------
 #pragma package(smart_init)
 #pragma resource "*.dfm"
@@ -46,6 +49,8 @@ __fastcall TfrmButtonContainer::TfrmButtonContainer(TComponent* Owner,
 	showStatus(showStatus),
 	hideEmptyStatus(hideEmptyStatus),
 	editedPanelId(0),
+	shapeApplied(false),
+	borderRemoved(false),
 	buttons(buttons)
 {
 	assert(callbackSetKeepForeground);
@@ -95,6 +100,164 @@ __fastcall TfrmButtonContainer::TfrmButtonContainer(TComponent* Owner,
 	}
 
 	panelMain->DoubleBuffered = true;
+
+	if (containerId == BUTTON_CONTAINER_MAIN || containerId == BUTTON_CONTAINER_TRAY_NOTIFIER)
+	{
+		OnResize = ContainerResize;
+	}
+}
+
+void __fastcall TfrmButtonContainer::ContainerResize(TObject *Sender)
+{
+	UpdateWindowShape();
+}
+
+/** Pixels of the (stretched) background bitmap with color of its left-top pixel are cut out of the
+	main window. The region is built with one call and only if something has changed.
+*/
+void TfrmButtonContainer::UpdateWindowShape(void)
+{
+	const bool isMain = (containerId == BUTTON_CONTAINER_MAIN);
+	const bool isTray = (containerId == BUTTON_CONTAINER_TRAY_NOTIFIER);
+	TForm *form = dynamic_cast<TForm*>(Owner);
+	if ((!isMain && !isTray) || form == NULL)
+		return;
+
+	Graphics::TBitmap *source = NULL;
+	if (imgBackground->Picture->Graphic && !imgBackground->Picture->Graphic->Empty)
+		source = dynamic_cast<Graphics::TBitmap*>(imgBackground->Picture->Graphic);
+	const bool wanted = appSettings.buttonContainers[containerId].windowShapeFromBackground && source;
+	if (isTray && wanted != borderRemoved)
+	{
+		// border style change recreates the window (hidden by VCL: notifier is shown with WinAPI)
+		const bool visible = IsWindowVisible(form->Handle);
+		borderRemoved = wanted;
+		form->BorderStyle = wanted ? bsNone : bsToolWindow;
+		if (visible)
+			ShowWindow(form->Handle, SW_SHOWNOACTIVATE);
+	}
+	const int width = imgBackground->Width;
+	const int height = imgBackground->Height;
+	const bool enabled = wanted && width > 0 && height > 0 &&
+		form->BorderStyle == bsNone && form->WindowState != wsMaximized &&
+		!(isMain && appSettings.frmMain.bKioskMode);
+	HWND hWnd = form->Handle;
+	if (!enabled)
+	{
+		if (shapeApplied)
+		{
+			SetWindowRgn(hWnd, NULL, TRUE);
+			shapeApplied = false;
+		}
+		return;
+	}
+
+	RECT wnd;
+	GetWindowRect(hWnd, &wnd);
+	const TPoint origin = imgBackground->ClientToScreen(Point(0, 0));
+	const int left = origin.x - wnd.left;
+	const int top = origin.y - wnd.top;
+	const int wndWidth = wnd.right - wnd.left;
+	const int wndHeight = wnd.bottom - wnd.top;
+
+	AnsiString key;
+	key.sprintf("%p %d %d %d %d %d %d %s", hWnd, left, top, width, height, wndWidth, wndHeight, lastImage.c_str());
+	// region is lost when window handle is recreated (e.g. border style change)
+	HRGN current = CreateRectRgn(0, 0, 0, 0);
+	const bool hasRegion = (GetWindowRgn(hWnd, current) != ERROR);
+	DeleteObject(current);
+	if (shapeApplied && key == shapeKey && hasRegion)
+		return;
+
+	// the same stretching as used by TImage, without color mixing
+	std::auto_ptr<Graphics::TBitmap> bmp(new Graphics::TBitmap());
+	bmp->PixelFormat = pf32bit;
+	bmp->Width = width;
+	bmp->Height = height;
+	SetStretchBltMode(bmp->Canvas->Handle, COLORONCOLOR);
+	StretchBlt(bmp->Canvas->Handle, 0, 0, width, height,
+		source->Canvas->Handle, 0, 0, source->Width, source->Height, SRCCOPY);
+
+	// opaque runs of pixels; identical consecutive rows are merged into one band of rectangles
+	std::vector<RECT> rects;
+	std::vector<std::pair<int, int> > runs, bandRuns;
+	int bandTop = 0;
+	unsigned int transparent = 0;
+	for (int y = 0; y <= height; y++)
+	{
+		runs.clear();
+		if (y < height)
+		{
+			const unsigned int *row = static_cast<const unsigned int*>(bmp->ScanLine[y]);
+			if (y == 0)
+				transparent = row[0] & 0x00FFFFFF;
+			int start = -1;
+			for (int x = 0; x <= width; x++)
+			{
+				const bool opaque = (x < width) && ((row[x] & 0x00FFFFFF) != transparent);
+				if (opaque && start < 0)
+				{
+					start = x;
+				}
+				else if (!opaque && start >= 0)
+				{
+					runs.push_back(std::make_pair(start, x));
+					start = -1;
+				}
+			}
+		}
+		if (y == 0)
+		{
+			bandRuns = runs;
+		}
+		else if (y == height || runs != bandRuns)
+		{
+			for (unsigned int i = 0; i < bandRuns.size(); i++)
+			{
+				RECT r;
+				r.left = left + bandRuns[i].first;
+				r.right = left + bandRuns[i].second;
+				r.top = top + bandTop;
+				r.bottom = top + y;
+				rects.push_back(r);
+			}
+			bandRuns = runs;
+			bandTop = y;
+		}
+	}
+	if (rects.empty())
+	{
+		// single color bitmap: the window would disappear
+		LOG("Window shape: background bitmap has only one color, ignored\n");
+		return;
+	}
+
+	std::vector<char> data(sizeof(RGNDATAHEADER) + rects.size() * sizeof(RECT));
+	RGNDATA *rgnData = reinterpret_cast<RGNDATA*>(&data[0]);
+	rgnData->rdh.dwSize = sizeof(RGNDATAHEADER);
+	rgnData->rdh.iType = RDH_RECTANGLES;
+	rgnData->rdh.nCount = rects.size();
+	rgnData->rdh.nRgnSize = rects.size() * sizeof(RECT);
+	SetRect(&rgnData->rdh.rcBound, left, top, left + width, top + height);
+	memcpy(rgnData->Buffer, &rects[0], rects.size() * sizeof(RECT));
+	HRGN region = ExtCreateRegion(NULL, data.size(), rgnData);
+	if (region == NULL)
+	{
+		LOG("Window shape: failed to create region\n");
+		return;
+	}
+
+	// parts of the window outside of the bitmap (e.g. status bar) are left as they are
+	HRGN outside = CreateRectRgn(0, 0, wndWidth, wndHeight);
+	HRGN image = CreateRectRgn(left, top, left + width, top + height);
+	CombineRgn(outside, outside, image, RGN_DIFF);
+	CombineRgn(region, region, outside, RGN_OR);
+	DeleteObject(image);
+	DeleteObject(outside);
+
+	SetWindowRgn(hWnd, region, TRUE);	// region is owned by the system from now
+	shapeApplied = true;
+	shapeKey = key;
 }
 
 //---------------------------------------------------------------------------
@@ -263,12 +426,15 @@ void __fastcall TfrmButtonContainer::imgBackgroundMouseDown(TObject *Sender,
       TMouseButton Button, TShiftState Shift, int X, int Y)
 {
 	if (!movingFrame->Visible &&
-		appSettings.frmSpeedDial.dragApplicationWithButtonContainer &&
+		(appSettings.frmSpeedDial.dragApplicationWithButtonContainer || borderRemoved) &&
 		Button == mbLeft)
 	{
 		enum {SC_DRAGMOVE = 0xF012};
 		ReleaseCapture();
-		SendMessage(Application->MainForm->Handle, WM_SYSCOMMAND, SC_DRAGMOVE, 0);
+		// borderless tray notifier is moved by itself
+		TForm *form = borderRemoved ? dynamic_cast<TForm*>(Owner) : Application->MainForm;
+		if (form)
+			SendMessage(form->Handle, WM_SYSCOMMAND, SC_DRAGMOVE, 0);
 	}
 }
 //---------------------------------------------------------------------------
@@ -301,6 +467,7 @@ void TfrmButtonContainer::ApplyConfig(void)
 	const ButtonContainerConf &cfg = appSettings.buttonContainers[containerId];
 	UpdateBackgroundImage(cfg.backgroundImage, cfg.backgroundImageTransparent);
 	panelMain->Color = static_cast<TColor>(cfg.backgroundColor);
+	UpdateWindowShape();
 }
 
 void TfrmButtonContainer::StartEditingButton(int editedPanelId)

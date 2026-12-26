@@ -13,7 +13,8 @@
 
 ButtonContainerConf::ButtonContainerConf(void):
 	backgroundImageTransparent(false),
-	backgroundColor(clBtnFace)
+	backgroundColor(clBtnFace),
+	windowShapeFromBackground(false)
 {
 }
 
@@ -25,6 +26,7 @@ void ButtonContainerConf::FromJson(const Json::Value &jv)
 	jv.getAString("backgroundImage", backgroundImage);
 	jv.getBool("backgroundImageTransparent", backgroundImageTransparent);
 	jv.getInt("backgroundColor", backgroundColor);
+	jv.getBool("windowShapeFromBackground", windowShapeFromBackground);
 }
 
 void ButtonContainerConf::ToJson(Json::Value &jv) const
@@ -33,5 +35,6 @@ void ButtonContainerConf::ToJson(Json::Value &jv) const
 	jv["backgroundImage"] = backgroundImage;
 	jv["backgroundImageTransparent"] = backgroundImageTransparent;
 	jv["backgroundColor"] = backgroundColor;
+	jv["windowShapeFromBackground"] = windowShapeFromBackground;
 }
 

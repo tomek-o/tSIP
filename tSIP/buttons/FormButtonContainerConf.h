@@ -32,6 +32,7 @@ __published:	// IDE-managed Components
 	TCheckBox *chbBackgroundImageTransparent;
 	TLabel *lblContainer;
 	TLabel *lblContainerName;
+	TCheckBox *chbWindowShape;
 	void __fastcall FormShow(TObject *Sender);
 	void __fastcall btnSelectBackgroundBitmapClick(TObject *Sender);
 	void __fastcall btnApplyClick(TObject *Sender);

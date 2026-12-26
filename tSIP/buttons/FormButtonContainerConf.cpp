@@ -33,6 +33,8 @@ void __fastcall TfrmButtonContainerConf::ShowModal(int containerId, ButtonContai
 
 	edBackgroundBitmap->Text = tmpConfig.backgroundImage;
 	chbBackgroundImageTransparent->Checked = tmpConfig.backgroundImageTransparent;
+	chbWindowShape->Checked = tmpConfig.windowShapeFromBackground;
+	chbWindowShape->Visible = (containerId == BUTTON_CONTAINER_MAIN || containerId == BUTTON_CONTAINER_TRAY_NOTIFIER);
 
 	int colorId = Color::IntTColorToId(tmpConfig.backgroundColor);
 	cbBackgroundColor->ItemIndex = colorId;
@@ -73,6 +75,7 @@ void __fastcall TfrmButtonContainerConf::btnApplyClick(TObject *Sender)
 	confirmed = true;
 	tmpConfig.backgroundImage = ExtractFileName(edBackgroundBitmap->Text);
 	tmpConfig.backgroundImageTransparent = chbBackgroundImageTransparent->Checked;
+	tmpConfig.windowShapeFromBackground = chbWindowShape->Checked;
 
 	*config = tmpConfig;	
 

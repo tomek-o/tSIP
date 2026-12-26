@@ -934,6 +934,11 @@ void TfrmMain::UpdateSettings(const Settings &prev)
 	{
 		LOG("Failed to write main configuration\n");
 	}
+	if (frmButtonContainers[BUTTON_CONTAINER_MAIN])
+	{
+		// border style / window state may have changed
+		frmButtonContainers[BUTTON_CONTAINER_MAIN]->UpdateWindowShape();
+	}
 }
 
 int TfrmMain::UpdateButtonsFromJson(AnsiString json)
@@ -4743,6 +4748,11 @@ void TfrmMain::SetErrorIcon(bool state)
 void __fastcall TfrmMain::FormShow(TObject *Sender)
 {
 	SetNotificationIcon(false);
+	if (frmButtonContainers[BUTTON_CONTAINER_MAIN])
+	{
+		// border style / window state may have changed
+		frmButtonContainers[BUTTON_CONTAINER_MAIN]->UpdateWindowShape();
+	}
 }
 //---------------------------------------------------------------------------
 
@@ -4836,6 +4846,11 @@ void TfrmMain::SetKioskMode(bool state)
 		}
 		SetSpeedDial(true);
     }
+	if (frmButtonContainers[BUTTON_CONTAINER_MAIN])
+	{
+		// border style / window state may have changed
+		frmButtonContainers[BUTTON_CONTAINER_MAIN]->UpdateWindowShape();
+	}
 }
 
 void __fastcall TfrmMain::miClearCallsHistoryClick(TObject *Sender)
