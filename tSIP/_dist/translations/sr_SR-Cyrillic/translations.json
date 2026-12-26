@@ -27,6 +27,8 @@
     "btnApply": "Примени",
     "btnCancel": "Откажи",
     "caption": "Додај/измени контакт",
+    "currentAccount": "(тренутни налог)",
+    "lblAccount": "Налог",
     "lblCompany": "Предузеће",
     "lblContactFile": "Датотека",
     "lblDescription": "Опис",
@@ -34,6 +36,7 @@
     "lblNumber1": "Број #1",
     "lblNumber2": "Број #2",
     "lblNumber3": "Број #3",
+    "lblRing": "Звоно",
     "msgFileNotSpecified": "Датотека не може бити мењана, није наведено ием датотеке"
   },
   "TfrmContacts": {
@@ -47,6 +50,7 @@
     "singleItemMessageText": "Порука:"
   },
   "TfrmHistory": {
+    "accountText": "Налог:",
     "callTimeText": "Време позива:",
     "codecText": "Кодек:",
     "incomingCallText": "Долазни позив",
@@ -60,12 +64,19 @@
     "nameNumber": "Име/број",
     "notCompletedText": "(није завршено)",
     "outgoingCallText": "Одлазни позив",
+    "reason": "Разлог",
+    "recordFile": "Датотека снимка",
     "replyCode": "Код одговора:",
     "replyLine": "Линија одговора:",
+    "rtpBuffers": "RTP бафери: џитер бафер: закаснели %u, изгубљени %u, ван редоследа %u, дупликати %u, преливања %u, пражњења %u; плејер: недостатак података %u, вишак %u",
+    "rtpLoss": "RTP губици (tx/rx): %d/%d, џитер (tx/rx): %.1f/%.1f ms",
+    "rtpPacing": "Ритам слања RTP: %u прерано, %u прекасно, најдужа пауза %u ms",
+    "rtpPackets": "RTP пакети: послато %u, примљено %u",
     "timestamp": "Време",
     "unansweredText": "(неодговорен)"
   },
   "TfrmMain": {
+    "accountDisabled": "Онемогућен",
     "btnHangup": "Прекини везу",
     "btnMakeCall": "Позови/Одговори",
     "edTransferHint": "Пренеси на ... [Enter]",
@@ -87,9 +98,12 @@
     "miSettings": "Подешавања",
     "miSettingsPatch": "Печуј / ажурирај главна подешавања из JSON",
     "miTools": "Алатке",
+    "miTrayAccount": "Налог",
     "miTroubleshooting": "Решавање проблема",
     "miView": "Преглед",
     "miViewLog": "Лог",
+    "noRegistration": "Без регистрације",
+    "registering": "Регистрација...",
     "tsContacts": "Контакти",
     "tsDialpad": "Бирач",
     "tsHistory": "Историја"
@@ -97,5 +111,23 @@
   "TfrmTrayNotifier": {
     "btnAnswer": "Одговор",
     "btnHangup": "Затворана веза"
+  },
+  "Registration": {
+    "stateName": {
+      "REGISTERING": "РЕГИСТРАЦИЈА",
+      "REGISTER_FAIL": "ГРЕШКА",
+      "REGISTER_OK": "РЕГИСТРОВАН",
+      "UNREGISTERING": "ОДЈАВА",
+      "UNREGISTER_FAIL": "ГРЕШКА ОДЈАВЕ",
+      "UNREGISTER_OK": "ОДЈАВЉЕН"
+    },
+    "stateDescription": {
+      "REGISTERING": "Регистрација у току",
+      "REGISTER_FAIL": "Грешка при регистрацији",
+      "REGISTER_OK": "Регистрован",
+      "UNREGISTERING": "Одјављивање...",
+      "UNREGISTER_FAIL": "Грешка при одјави",
+      "UNREGISTER_OK": "Одјављен"
+    }
   }
 }

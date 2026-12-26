@@ -1,4 +1,4 @@
-{  
+{
   "Call": {
     "stateDescription": {
       "CLOSED": " - FREI - ",
@@ -27,6 +27,8 @@
     "btnApply": "Anwenden",
     "btnCancel": "Absagen",
     "caption": "Kontakt hinzufügen/bearbeiten",
+    "currentAccount": "(aktuelles Konto)",
+    "lblAccount": "Konto",
     "lblCompany": "Gesellschaft",
     "lblContactFile": "Datei",
     "lblDescription": "Beschreibung",
@@ -34,6 +36,7 @@
     "lblNumber1": "Nummer #1",
     "lblNumber2": "Nummer #2",
     "lblNumber3": "Nummer #3",
+    "lblRing": "Klingelton",
     "msgFileNotSpecified": "Datei konnte nicht bearbeitet werden, Datei ist nicht angegeben"
   },
   "TfrmContacts": {
@@ -47,6 +50,7 @@
     "singleItemMessageText": "Nachricht senden:"
   },
   "TfrmHistory": {
+    "accountText": "Konto:",
     "callTimeText": "Zeit für Anrufe:",
     "codecText": "Codec:",
     "incomingCallText": "Eingehender Anruf",
@@ -60,14 +64,22 @@
     "nameNumber": "Name/Nummer",
     "notCompletedText": "(nicht vollständig)",
     "outgoingCallText": "Ausgehender Anruf",
+    "reason": "Grund",
+    "recordFile": "Aufnahmedatei",
     "replyCode": "SIP-Antwortcode:",
     "replyLine": "SIP-Antwortleitung",
+    "rtpBuffers": "RTP-Puffer: Jitterpuffer verspätet %u, verloren %u, falsche Reihenfolge %u, Duplikate %u, Überlauf %u, Unterlauf %u; Wiedergabe: Unterlauf %u, Überlauf %u",
+    "rtpLoss": "RTP-Verlust (tx/rx): %d/%d, Jitter (tx/rx): %.1f/%.1f ms",
+    "rtpPacing": "RTP-Sendetakt: %u zu früh, %u zu spät, längste Lücke %u ms",
+    "rtpPackets": "RTP-Pakete: gesendet %u, empfangen %u",
     "timestamp": "Zeitstempel",
     "unansweredText": "(unbeantwortet)"
   },
   "TfrmMain": {
+    "accountDisabled": "Deaktiviert",
     "btnHangup": "Auflegen",
     "btnMakeCall": "Wahl und Annahme",
+    "edTransferHint": "Weiterleiten an... [Enter]",
     "miAbout": "Über...",
     "miClearCallsHistory": "Historie leeren",
     "miCommonSettings": "Einstellungen.",
@@ -86,9 +98,12 @@
     "miSettings": "Konfig",
     "miSettingsPatch": "Einstellungen aus JSON-Datei neu laden",
     "miTools": "Werkzeuge",
+    "miTrayAccount": "Konto",
     "miTroubleshooting": "Fehlerbehandlung",
     "miView": "Ansicht",
     "miViewLog": "Log",
+    "noRegistration": "Keine Registrierung",
+    "registering": "Registrierung...",
     "tsContacts": "Kontakte",
     "tsDialpad": "Wählfeld",
     "tsHistory": "Historie"
@@ -96,5 +111,23 @@
   "TfrmTrayNotifier": {
     "btnAnswer": "Antworten",
     "btnHangup": "Ablehnen"
+  },
+  "Registration": {
+    "stateName": {
+      "REGISTERING": "REGISTRIERUNG",
+      "REGISTER_FAIL": "FEHLER",
+      "REGISTER_OK": "REGISTRIERT",
+      "UNREGISTERING": "ABMELDUNG",
+      "UNREGISTER_FAIL": "ABMELDEFEHLER",
+      "UNREGISTER_OK": "ABGEMELDET"
+    },
+    "stateDescription": {
+      "REGISTERING": "Registrierung läuft",
+      "REGISTER_FAIL": "Fehler bei der Registrierung",
+      "REGISTER_OK": "Registriert",
+      "UNREGISTERING": "Abmeldung läuft...",
+      "UNREGISTER_FAIL": "Fehler bei der Abmeldung",
+      "UNREGISTER_OK": "Abgemeldet"
+    }
   }
 }

@@ -10,6 +10,17 @@
       "TRANSFER": "Przekazanie",
       "TRANSFER_OOD": "Przekazanie OOD",
       "TRYING": "Próba..."
+    },
+    "stateName": {
+      "CLOSED": "CLOSED",
+      "ESTABLISHED": "ESTABLISHED",
+      "INCOMING": "INCOMING",
+      "OUTGOING": "OUTGOING",
+      "PROGRESS": "PROGRESS",
+      "RINGING": "RINGING",
+      "TRANSFER": "TRANSFER",
+      "TRANSFER_OOD": "TRANSFER_OOD",
+      "TRYING": "TRYING"
     }
   },
   "Registration": {
@@ -34,6 +45,8 @@
     "btnApply": "Zastosuj",
     "btnCancel": "Anuluj",
     "caption": "Dodaj/edytuj kontakt",
+    "currentAccount": "(bieżące konto)",
+    "lblAccount": "Konto",
     "lblCompany": "Firma",
     "lblContactFile": "Plik",
     "lblDescription": "Opis",
@@ -41,6 +54,7 @@
     "lblNumber1": "Numer #1",
     "lblNumber2": "Numer #2",
     "lblNumber3": "Numer #2",
+    "lblRing": "Dzwonek",
     "msgFileNotSpecified": "Nie można edytować pliku, plik nie został wybrany"
   },
   "TfrmContacts": {
@@ -54,6 +68,7 @@
     "singleItemMessageText": "Wyślij wiadomość:"
   },
   "TfrmHistory": {
+    "accountText": "Konto:",
     "callTimeText": "Czas połączenia:",
     "codecText": "Kodek:",
     "incomingCallText": "Połączenie przychodzące",
@@ -67,12 +82,19 @@
     "nameNumber": "Nazwa/numer",
     "notCompletedText": "(nieodebrane)",
     "outgoingCallText": "Połączenie wychodzące",
+    "reason": "Przyczyna",
+    "recordFile": "Plik nagrania",
     "replyCode": "Kod odpowiedzi SIP:",
     "replyLine": "Odpowiedź SIP:",
+    "rtpBuffers": "Bufory RTP: bufor jittera: spóźnione %u, utracone %u, poza kolejnością %u, duplikaty %u, przepełnienia %u, opróżnienia %u; odtwarzacz: braki danych %u, nadmiary %u",
+    "rtpLoss": "Utracone pakiety RTP (tx/rx): %d/%d, jitter (tx/rx): %.1f/%.1f ms",
+    "rtpPacing": "Tempo nadawania RTP: %u za wcześnie, %u za późno, najdłuższa przerwa %u ms",
+    "rtpPackets": "Pakiety RTP: wysłane %u, odebrane %u",
     "timestamp": "Czas",
     "unansweredText": "(nieodebrane)"
   },
   "TfrmMain": {
+    "accountDisabled": "Wyłączone",
     "btnHangup": "Zakończ",
     "btnMakeCall": "Zadzwoń/Odbierz",
     "edTransferHint": "Przekaż do... [Enter]",
@@ -94,9 +116,12 @@
     "miSettings": "Ustawienia",
     "miSettingsPatch": "Konfiguracja ogólna - patch",
     "miTools": "Narzędzia",
+    "miTrayAccount": "Konto",
     "miTroubleshooting": "Rozwiązywanie problemów",
     "miView": "Pokaż",
     "miViewLog": "Log",
+    "noRegistration": "Bez rejestracji",
+    "registering": "Rejestrowanie...",
     "tsContacts": "Książka tel.",
     "tsDialpad": "Klawiatura",
     "tsHistory": "Historia"

@@ -45,6 +45,8 @@
     "btnApply": "Apply",
     "btnCancel": "Cancel",
     "caption": "Add/edit contact",
+    "currentAccount": "(current account)",
+    "lblAccount": "Account",
     "lblCompany": "Company",
     "lblContactFile": "File",
     "lblDescription": "Description",
@@ -52,6 +54,7 @@
     "lblNumber1": "Number #1",
     "lblNumber2": "Number #2",
     "lblNumber3": "Number #3",
+    "lblRing": "Ring",
     "msgFileNotSpecified": "Could not edit file, file is not specified"
   },
   "TfrmContacts": {
@@ -65,6 +68,7 @@
     "singleItemMessageText": "Message:"
   },
   "TfrmHistory": {
+    "accountText": "Account:",
     "callTimeText": "Call time:",
     "codecText": "Codec:",
     "incomingCallText": "Incoming call",
@@ -78,12 +82,19 @@
     "nameNumber": "Name/number",
     "notCompletedText": "(not completed)",
     "outgoingCallText": "Outgoing call",
+    "reason": "Reason",
+    "recordFile": "Record file",
     "replyCode": "Reply code:",
     "replyLine": "Reply line:",
+    "rtpBuffers": "RTP buffers: jitter buffer late %u, lost %u, out of sequence %u, duplicates %u, overflow %u, underflow %u; player underrun %u, overrun %u",
+    "rtpLoss": "RTP loss (tx/rx): %d/%d, jitter (tx/rx): %.1f/%.1f ms",
+    "rtpPacing": "RTP transmit pacing: %u too early, %u too late, longest gap %u ms",
+    "rtpPackets": "RTP packets: sent %u, received %u",
     "timestamp": "Timestamp",
     "unansweredText": "(unanswered)"
   },
   "TfrmMain": {
+    "accountDisabled": "Disabled",
     "btnHangup": "Hangup",
     "btnMakeCall": "Call/Answer",
     "edTransferHint": "Transfer to... [Enter]",
@@ -105,9 +116,12 @@
     "miSettings": "Configuration",
     "miSettingsPatch": "Patch / update main settings with JSON",
     "miTools": "Tools",
+    "miTrayAccount": "Account",
     "miTroubleshooting": "Troubleshooting",
     "miView": "View",
     "miViewLog": "Log",
+    "noRegistration": "No registration",
+    "registering": "Registering...",
     "tsContacts": "Contacts",
     "tsDialpad": "Dialpad",
     "tsHistory": "History"

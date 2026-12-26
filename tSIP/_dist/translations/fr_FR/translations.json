@@ -3,6 +3,8 @@
     "btnApply": "Appliquer",
     "btnCancel": "Annuler",
     "caption": "Ajout/éditer contact",
+    "currentAccount": "(compte actuel)",
+    "lblAccount": "Compte",
     "lblCompany": "Société",
     "lblContactFile": "Fichier",
     "lblDescription": "Description",
@@ -10,6 +12,7 @@
     "lblNumber1": "Numéro #1",
     "lblNumber2": "Numéro #2",
     "lblNumber3": "Numéro #3",
+    "lblRing": "Sonnerie",
     "msgFileNotSpecified": "Impossible de modifier le fichier, le fichier n'est pas spécifié"
   },
   "TfrmContacts": {
@@ -23,6 +26,7 @@
     "singleItemMessageText": "Message:"
   },
   "TfrmHistory": {
+    "accountText": "Compte :",
     "callTimeText": "Durée d'appel:",
     "codecText": "Codec:",
     "incomingCallText": "Appel entrant",
@@ -36,14 +40,22 @@
     "nameNumber": "Nom/numéro",
     "notCompletedText": "(incomplet)",
     "outgoingCallText": "Appel sortant",
+    "reason": "Raison",
+    "recordFile": "Fichier d'enregistrement",
     "replyCode": "Répondre au code:",
     "replyLine": "Répondre à la ligne:",
+    "rtpBuffers": "Tampons RTP : tampon de gigue : en retard %u, perdus %u, hors séquence %u, doublons %u, débordement %u, sous-alimentation %u ; lecteur : sous-alimentation %u, débordement %u",
+    "rtpLoss": "Perte RTP (tx/rx) : %d/%d, gigue (tx/rx) : %.1f/%.1f ms",
+    "rtpPacing": "Cadence d'émission RTP : %u trop tôt, %u trop tard, plus long intervalle %u ms",
+    "rtpPackets": "Paquets RTP : envoyés %u, reçus %u",
     "timestamp": "Horodatage",
     "unansweredText": "(Sans réponse)"
   },
   "TfrmMain": {
+    "accountDisabled": "Désactivé",
     "btnHangup": "Raccrocher",
     "btnMakeCall": "Appeler/Répondre",
+    "edTransferHint": "Transférer à... [Enter]",
     "miAbout": "A Propos...",
     "miClearCallsHistory": "Effacer historique",
     "miCommonSettings": "Paramètres",
@@ -62,9 +74,12 @@
     "miSettings": "Configuration",
     "miSettingsPatch": "Patch / update paramètres généraux JSON",
     "miTools": "Outils",
+    "miTrayAccount": "Compte",
     "miTroubleshooting": "Dépannage",
     "miView": "Vue",
     "miViewLog": "Log",
+    "noRegistration": "Sans enregistrement",
+    "registering": "Enregistrement...",
     "tsContacts": "Contacts",
     "tsDialpad": "Pave numérique",
     "tsHistory": "Historique"
@@ -72,5 +87,47 @@
   "TfrmTrayNotifier": {
     "btnAnswer": "Répondre",
     "btnHangup": "Raccrocher"
+  },
+  "Call": {
+    "stateName": {
+      "CLOSED": "TERMINÉ",
+      "ESTABLISHED": "ÉTABLI",
+      "INCOMING": "ENTRANT",
+      "OUTGOING": "SORTANT",
+      "PROGRESS": "EN COURS",
+      "RINGING": "SONNERIE",
+      "TRANSFER": "TRANSFERT",
+      "TRANSFER_OOD": "TRANSFERT OOD",
+      "TRYING": "TENTATIVE"
+    },
+    "stateDescription": {
+      "CLOSED": " - LIBRE - ",
+      "ESTABLISHED": "Connecté",
+      "INCOMING": "Appel entrant",
+      "OUTGOING": "Appel en cours...",
+      "PROGRESS": "Appel en progression",
+      "RINGING": "Retour de sonnerie",
+      "TRANSFER": "Transfert",
+      "TRANSFER_OOD": "Transfert OOD",
+      "TRYING": "Tentative..."
+    }
+  },
+  "Registration": {
+    "stateName": {
+      "REGISTERING": "ENREGISTREMENT",
+      "REGISTER_FAIL": "ÉCHEC",
+      "REGISTER_OK": "ENREGISTRÉ",
+      "UNREGISTERING": "DÉSENREGISTREMENT",
+      "UNREGISTER_FAIL": "ÉCHEC DÉSENREG.",
+      "UNREGISTER_OK": "DÉSENREGISTRÉ"
+    },
+    "stateDescription": {
+      "REGISTERING": "Enregistrement en cours",
+      "REGISTER_FAIL": "Erreur d'enregistrement",
+      "REGISTER_OK": "Enregistré",
+      "UNREGISTERING": "Désenregistrement...",
+      "UNREGISTER_FAIL": "Erreur de désenregistrement",
+      "UNREGISTER_OK": "Désenregistré"
+    }
   }
 }

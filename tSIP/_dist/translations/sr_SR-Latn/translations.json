@@ -27,6 +27,8 @@
     "btnApply": "Primeni",
     "btnCancel": "Otkaži",
     "caption": "Dodaj/izmeni kontakt",
+    "currentAccount": "(trenutni nalog)",
+    "lblAccount": "Nalog",
     "lblCompany": "Preduzeće",
     "lblContactFile": "Datoteka",
     "lblDescription": "Opis",
@@ -34,6 +36,7 @@
     "lblNumber1": "Broj #1",
     "lblNumber2": "Broj #2",
     "lblNumber3": "Broj #3",
+    "lblRing": "Zvono",
     "msgFileNotSpecified": "Datoteka ne može biti menjana, nije navedeno iem datoteke"
   },
   "TfrmContacts": {
@@ -47,6 +50,7 @@
     "singleItemMessageText": "Poruka:"
   },
   "TfrmHistory": {
+    "accountText": "Nalog:",
     "callTimeText": "Vreme poziva:",
     "codecText": "Kodek:",
     "incomingCallText": "Dolazni poziv",
@@ -60,12 +64,19 @@
     "nameNumber": "Ime/broj",
     "notCompletedText": "(nije završeno)",
     "outgoingCallText": "Odlazni poziv",
+    "reason": "Razlog",
+    "recordFile": "Datoteka snimka",
     "replyCode": "Kod odgovora:",
     "replyLine": "Linija odgovora:",
+    "rtpBuffers": "RTP baferi: džiter bafer: zakasneli %u, izgubljeni %u, van redosleda %u, duplikati %u, prelivanja %u, pražnjenja %u; plejer: nedostatak podataka %u, višak %u",
+    "rtpLoss": "RTP gubici (tx/rx): %d/%d, džiter (tx/rx): %.1f/%.1f ms",
+    "rtpPacing": "Ritam slanja RTP: %u prerano, %u prekasno, najduža pauza %u ms",
+    "rtpPackets": "RTP paketi: poslato %u, primljeno %u",
     "timestamp": "Vreme",
     "unansweredText": "(neodgovoren)"
   },
   "TfrmMain": {
+    "accountDisabled": "Onemogućen",
     "btnHangup": "Prekini vezu",
     "btnMakeCall": "Pozovi/Odgovori",
     "edTransferHint": "Prenesi na ... [Enter]",
@@ -87,9 +98,12 @@
     "miSettings": "Podešavanja",
     "miSettingsPatch": "Pečuj / ažuriraj glavna podešavanja iz JSON",
     "miTools": "Alatke",
+    "miTrayAccount": "Nalog",
     "miTroubleshooting": "Rešavanje problema",
     "miView": "Pregled",
     "miViewLog": "Log",
+    "noRegistration": "Bez registracije",
+    "registering": "Registracija...",
     "tsContacts": "Kontakti",
     "tsDialpad": "Birač",
     "tsHistory": "Istorija"
@@ -97,5 +111,23 @@
   "TfrmTrayNotifier": {
     "btnAnswer": "Odgovor",
     "btnHangup": "Zatvorana veza"
+  },
+  "Registration": {
+    "stateName": {
+      "REGISTERING": "REGISTRACIJA",
+      "REGISTER_FAIL": "GREŠKA",
+      "REGISTER_OK": "REGISTROVAN",
+      "UNREGISTERING": "ODJAVA",
+      "UNREGISTER_FAIL": "GREŠKA ODJAVE",
+      "UNREGISTER_OK": "ODJAVLJEN"
+    },
+    "stateDescription": {
+      "REGISTERING": "Registracija u toku",
+      "REGISTER_FAIL": "Greška pri registraciji",
+      "REGISTER_OK": "Registrovan",
+      "UNREGISTERING": "Odjavljivanje...",
+      "UNREGISTER_FAIL": "Greška pri odjavi",
+      "UNREGISTER_OK": "Odjavljen"
+    }
   }
 }

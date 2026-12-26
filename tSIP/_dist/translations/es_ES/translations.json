@@ -3,6 +3,8 @@
     "btnApply": "Aplicar",
     "btnCancel": "Cancelar",
     "caption": "Añadir/editar contacto",
+    "currentAccount": "(cuenta actual)",
+    "lblAccount": "Cuenta",
     "lblCompany": "Empresa",
     "lblContactFile": "Archivo",
     "lblDescription": "Descripción",
@@ -10,6 +12,7 @@
     "lblNumber1": "Número #1",
     "lblNumber2": "Número #2",
     "lblNumber3": "Número #3",
+    "lblRing": "Timbre",
     "msgFileNotSpecified": "No se pudo editar el archivo, el archivo no está especificado"
   },
   "TfrmContacts": {
@@ -23,6 +26,7 @@
     "singleItemMessageText": "Mensaje:"
   },
   "TfrmHistory": {
+    "accountText": "Cuenta:",
     "callTimeText": "Duración:",
     "codecText": "Codec:",
     "incomingCallText": "Llamada entrante",
@@ -36,14 +40,22 @@
     "nameNumber": "Nombre/número",
     "notCompletedText": "(no contesta)",
     "outgoingCallText": "Llamada saliente",
+    "reason": "Motivo",
+    "recordFile": "Archivo de grabación",
     "replyCode": "Código de respuesta SIP",
     "replyLine": "Línea de respuesta SIP:",
+    "rtpBuffers": "Búferes RTP: búfer de jitter: tardíos %u, perdidos %u, fuera de secuencia %u, duplicados %u, desbordamiento %u, vaciado %u; reproductor: falta de datos %u, exceso %u",
+    "rtpLoss": "Pérdida RTP (tx/rx): %d/%d, jitter (tx/rx): %.1f/%.1f ms",
+    "rtpPacing": "Ritmo de envío RTP: %u demasiado pronto, %u demasiado tarde, mayor intervalo %u ms",
+    "rtpPackets": "Paquetes RTP: enviados %u, recibidos %u",
     "timestamp": "Fecha/Hora",
     "unansweredText": "(perdida)"
   },
   "TfrmMain": {
+    "accountDisabled": "Deshabilitada",
     "btnHangup": "Colgar",
     "btnMakeCall": "Llamar/Responder",
+    "edTransferHint": "Transferir a... [Enter]",
     "miAbout": "Acerca de...",
     "miClearCallsHistory": "Limpiar el historial de llamadas",
     "miCommonSettings": "Configuración",
@@ -62,9 +74,12 @@
     "miSettings": "A&justes",
     "miSettingsPatch": "Parchear / actualizar los ajustes principales con JSON",
     "miTools": "Herramientas",
+    "miTrayAccount": "Cuenta",
     "miTroubleshooting": "Solucionar problemas",
     "miView": "Ver",
     "miViewLog": "Log",
+    "noRegistration": "Sin registro",
+    "registering": "Registrando...",
     "tsContacts": "Contactos",
     "tsDialpad": "Teclado",
     "tsHistory": "Historial"
@@ -72,5 +87,47 @@
   "TfrmTrayNotifier": {
     "btnAnswer": "Responder",
     "btnHangup": "Colgar"
+  },
+  "Call": {
+    "stateName": {
+      "CLOSED": "FINALIZADA",
+      "ESTABLISHED": "ESTABLECIDA",
+      "INCOMING": "ENTRANTE",
+      "OUTGOING": "SALIENTE",
+      "PROGRESS": "EN CURSO",
+      "RINGING": "SONANDO",
+      "TRANSFER": "TRANSFERENCIA",
+      "TRANSFER_OOD": "TRANSFERENCIA OOD",
+      "TRYING": "INTENTANDO"
+    },
+    "stateDescription": {
+      "CLOSED": " - LIBRE - ",
+      "ESTABLISHED": "Conectado",
+      "INCOMING": "Llamada entrante",
+      "OUTGOING": "Llamando...",
+      "PROGRESS": "Llamada en curso",
+      "RINGING": "Tono de llamada",
+      "TRANSFER": "Transferencia",
+      "TRANSFER_OOD": "Transferencia OOD",
+      "TRYING": "Intentando..."
+    }
+  },
+  "Registration": {
+    "stateName": {
+      "REGISTERING": "REGISTRANDO",
+      "REGISTER_FAIL": "ERROR DE REGISTRO",
+      "REGISTER_OK": "REGISTRADO",
+      "UNREGISTERING": "ANULANDO REGISTRO",
+      "UNREGISTER_FAIL": "ERROR AL ANULAR",
+      "UNREGISTER_OK": "SIN REGISTRO"
+    },
+    "stateDescription": {
+      "REGISTERING": "Registrando",
+      "REGISTER_FAIL": "Error de registro",
+      "REGISTER_OK": "Registrado",
+      "UNREGISTERING": "Anulando registro...",
+      "UNREGISTER_FAIL": "Error al anular el registro",
+      "UNREGISTER_OK": "Registro anulado"
+    }
   }
 }

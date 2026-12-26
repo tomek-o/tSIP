@@ -3,6 +3,8 @@
     "btnApply": "Применять",
     "btnCancel": "Отмена",
     "caption": "Добавить/изменить контакт",
+    "currentAccount": "(текущая учётная запись)",
+    "lblAccount": "Учётная запись",
     "lblCompany": "Компания",
     "lblContactFile": "Файл",
     "lblDescription": "Описание",
@@ -10,6 +12,7 @@
     "lblNumber1": "Номер #1",
     "lblNumber2": "Номер #2",
     "lblNumber3": "Номер #3",
+    "lblRing": "Мелодия",
     "msgFileNotSpecified": "Не удалось отредактировать файл, файл не указан"
   },
   "TfrmContacts": {
@@ -23,6 +26,7 @@
     "singleItemMessageText": "Послать сообщение:"
   },
   "TfrmHistory": {
+    "accountText": "Учётная запись:",
     "callTimeText": "Время звонка:",
     "codecText": "Кодек:",
     "incomingCallText": "Входящий звонок",
@@ -36,14 +40,22 @@
     "nameNumber": "Имя/номер",
     "notCompletedText": "(не завершен)",
     "outgoingCallText": "Исходящий вызов",
+    "reason": "Причина",
+    "recordFile": "Файл записи",
     "replyCode": "SIP-код ответа",
     "replyLine": "SIP-ответная линия:",
+    "rtpBuffers": "Буферы RTP: джиттер-буфер: опоздавшие %u, потерянные %u, не по порядку %u, дубликаты %u, переполнения %u, опустошения %u; проигрыватель: нехватка данных %u, переполнения %u",
+    "rtpLoss": "Потери RTP (tx/rx): %d/%d, джиттер (tx/rx): %.1f/%.1f мс",
+    "rtpPacing": "Темп передачи RTP: %u слишком рано, %u слишком поздно, наибольший перерыв %u мс",
+    "rtpPackets": "Пакеты RTP: отправлено %u, получено %u",
     "timestamp": "Отметка времени",
     "unansweredText": "(без ответа)"
   },
   "TfrmMain": {
+    "accountDisabled": "Отключён",
     "btnHangup": "Повесить трубку",
     "btnMakeCall": "Позвонить/Ответить",
+    "edTransferHint": "Перевести на... [Enter]",
     "miAbout": "О...",
     "miClearCallsHistory": "Очистить историю звонков",
     "miCommonSettings": "Настройки",
@@ -62,9 +74,12 @@
     "miSettings": "Настройки",
     "miSettingsPatch": "Исправить / обновить настройки из JSON",
     "miTools": "Инструменты",
+    "miTrayAccount": "Учётная запись",
     "miTroubleshooting": "Диагностика",
     "miView": "Просмотр",
     "miViewLog": "Логи",
+    "noRegistration": "Без регистрации",
+    "registering": "Регистрация...",
     "tsContacts": "Контакты",
     "tsDialpad": "Номеронабиратель",
     "tsHistory": "История"
@@ -72,5 +87,47 @@
   "TfrmTrayNotifier": {
     "btnAnswer": "Ответить",
     "btnHangup": "Повесить"
+  },
+  "Call": {
+    "stateName": {
+      "CLOSED": "ЗАВЕРШЁН",
+      "ESTABLISHED": "УСТАНОВЛЕН",
+      "INCOMING": "ВХОДЯЩИЙ",
+      "OUTGOING": "ИСХОДЯЩИЙ",
+      "PROGRESS": "ВЫПОЛНЯЕТСЯ",
+      "RINGING": "ВЫЗОВ",
+      "TRANSFER": "ПЕРЕВОД",
+      "TRANSFER_OOD": "ПЕРЕВОД OOD",
+      "TRYING": "СОЕДИНЕНИЕ"
+    },
+    "stateDescription": {
+      "CLOSED": " - СВОБОДНО - ",
+      "ESTABLISHED": "Соединено",
+      "INCOMING": "Входящий вызов",
+      "OUTGOING": "Вызываем...",
+      "PROGRESS": "Ход вызова",
+      "RINGING": "Гудки",
+      "TRANSFER": "Перевод",
+      "TRANSFER_OOD": "Перевод OOD",
+      "TRYING": "Соединение..."
+    }
+  },
+  "Registration": {
+    "stateName": {
+      "REGISTERING": "РЕГИСТРАЦИЯ",
+      "REGISTER_FAIL": "ОШИБКА РЕГИСТРАЦИИ",
+      "REGISTER_OK": "ЗАРЕГИСТРИРОВАНО",
+      "UNREGISTERING": "ОТМЕНА РЕГИСТРАЦИИ",
+      "UNREGISTER_FAIL": "ОШИБКА ОТМЕНЫ",
+      "UNREGISTER_OK": "НЕ ЗАРЕГИСТРИРОВАНО"
+    },
+    "stateDescription": {
+      "REGISTERING": "Регистрация",
+      "REGISTER_FAIL": "Ошибка регистрации",
+      "REGISTER_OK": "Зарегистрировано",
+      "UNREGISTERING": "Отмена регистрации...",
+      "UNREGISTER_FAIL": "Ошибка отмены регистрации",
+      "UNREGISTER_OK": "Регистрация отменена"
+    }
   }
 }

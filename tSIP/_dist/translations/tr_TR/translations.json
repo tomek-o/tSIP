@@ -27,6 +27,8 @@
     "btnApply": "Uygula",
     "btnCancel": "İptal",
     "caption": "Kişi ekle/düzenle",
+    "currentAccount": "(geçerli hesap)",
+    "lblAccount": "Hesap",
     "lblCompany": "Şirket",
     "lblContactFile": "Dosya",
     "lblDescription": "Açıklama",
@@ -34,6 +36,7 @@
     "lblNumber1": "Numara #1",
     "lblNumber2": "Numara #2",
     "lblNumber3": "Numara #3",
+    "lblRing": "Zil sesi",
     "msgFileNotSpecified": "Dosya düzenlenemedi, dosya belirtilmemiş"
   },
   "TfrmContacts": {
@@ -47,6 +50,7 @@
     "singleItemMessageText": "Mesaj:"
   },
   "TfrmHistory": {
+    "accountText": "Hesap:",
     "callTimeText": "Arama süresi:",
     "codecText": "Kodek:",
     "incomingCallText": "Gelen çağrı",
@@ -60,12 +64,19 @@
     "nameNumber": "İsim/numara",
     "notCompletedText": "(tamamlanmadı)",
     "outgoingCallText": "Giden çağrı",
+    "reason": "Neden",
+    "recordFile": "Kayıt dosyası",
     "replyCode": "Cevap kodu:",
     "replyLine": "Cevap satırı:",
+    "rtpBuffers": "RTP arabellekleri: jitter arabelleği: geç %u, kayıp %u, sıra dışı %u, yinelenen %u, taşma %u, boşalma %u; oynatıcı: veri yetersizliği %u, taşma %u",
+    "rtpLoss": "RTP kaybı (tx/rx): %d/%d, jitter (tx/rx): %.1f/%.1f ms",
+    "rtpPacing": "RTP gönderim zamanlaması: %u çok erken, %u çok geç, en uzun boşluk %u ms",
+    "rtpPackets": "RTP paketleri: gönderilen %u, alınan %u",
     "timestamp": "Zaman damgası",
     "unansweredText": "(cevaplanmadı)"
   },
   "TfrmMain": {
+    "accountDisabled": "Devre dışı",
     "btnHangup": "Kapat",
     "btnMakeCall": "Ara/Yanıtla",
     "edTransferHint": "Şuraya aktar... [Enter]",
@@ -87,9 +98,12 @@
     "miSettings": "Yapılandırma",
     "miSettingsPatch": "Ana ayarları JSON ile yamala/güncelle",
     "miTools": "Araçlar",
+    "miTrayAccount": "Hesap",
     "miTroubleshooting": "Sorun giderme",
     "miView": "Görünüm",
     "miViewLog": "Kayıtlar",
+    "noRegistration": "Kayıt yok",
+    "registering": "Kaydediliyor...",
     "tsContacts": "Kişiler",
     "tsDialpad": "Tuş takımı",
     "tsHistory": "Geçmiş"
@@ -97,5 +111,23 @@
   "TfrmTrayNotifier": {
     "btnAnswer": "Yanıtla",
     "btnHangup": "Kapat"
+  },
+  "Registration": {
+    "stateName": {
+      "REGISTERING": "KAYDEDİLİYOR",
+      "REGISTER_FAIL": "KAYIT HATASI",
+      "REGISTER_OK": "KAYITLI",
+      "UNREGISTERING": "KAYIT SİLİNİYOR",
+      "UNREGISTER_FAIL": "SİLME HATASI",
+      "UNREGISTER_OK": "KAYITSIZ"
+    },
+    "stateDescription": {
+      "REGISTERING": "Kaydediliyor",
+      "REGISTER_FAIL": "Kayıt hatası",
+      "REGISTER_OK": "Kaydedildi",
+      "UNREGISTERING": "Kayıt siliniyor...",
+      "UNREGISTER_FAIL": "Kayıt silme hatası",
+      "UNREGISTER_OK": "Kayıt silindi"
+    }
   }
 }
