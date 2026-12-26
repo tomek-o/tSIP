@@ -1,9 +1,14 @@
 /**
  * @file sip/auth.c  SIP Authentication
  *
+ * SHA-256 digest algorithm (RFC 7616, RFC 8760) ported from upstream
+ * baresip/re (pull requests #1103, #1535).
+ *
  * Copyright (C) 2010 Creytiv.com
  */
 #include <string.h>
+#include <stdarg.h>
+#include <openssl/sha.h>
 #include <re_types.h>
 #include <re_mem.h>
 #include <re_fmt.h>
@@ -26,6 +31,7 @@ struct sip_auth {
 	void *arg;
 	bool ref;
 	int err;
+	uint32_t seq;	/* number of processed challenge message */
 };
 
 
@@ -37,7 +43,9 @@ struct realm {
 	char *opaque;
 	char *user;
 	char *pass;
+	char *algorithm;	/* NULL if not specified by server (MD5) */
 	uint32_t nc;
+	uint32_t seq;	/* message with the last accepted challenge */
 	enum sip_hdrid hdr;
 };
 
@@ -64,6 +72,7 @@ static void realm_destructor(void *arg)
 	mem_deref(realm->opaque);
 	mem_deref(realm->user);
 	mem_deref(realm->pass);
+	mem_deref(realm->algorithm);
 }
 
 
@@ -78,33 +87,74 @@ static void auth_destructor(void *arg)
 }
 
 
-static int mkdigest(uint8_t *digest, const struct realm *realm,
-		    const char *met, const char *uri, uint64_t cnonce)
+static int sha256_printf(uint8_t *md, const char *fmt, ...)
 {
-	uint8_t ha1[MD5_SIZE], ha2[MD5_SIZE];
+	struct mbuf mb;
+	va_list ap;
 	int err;
 
-	err = md5_printf(ha1, "%s:%s:%s",
-			 realm->user, realm->realm, realm->pass);
+	mbuf_init(&mb);
+
+	va_start(ap, fmt);
+	err = mbuf_vprintf(&mb, fmt, ap);
+	va_end(ap);
+
+	if (!err)
+		SHA256(mb.buf, mb.end, md);
+
+	mbuf_reset(&mb);
+
+	return err;
+}
+
+
+static bool is_sha256(const struct realm *realm)
+{
+	return realm->algorithm &&
+		0 == str_casecmp(realm->algorithm, "sha-256");
+}
+
+
+/* digest buffer has to be at least SHA256_DIGEST_LENGTH long */
+static int mkdigest(uint8_t *digest, size_t *size, const struct realm *realm,
+		    const char *met, const char *uri, uint64_t cnonce)
+{
+	uint8_t ha1[SHA256_DIGEST_LENGTH], ha2[SHA256_DIGEST_LENGTH];
+	int (*digest_printf)(uint8_t *md, const char *fmt, ...);
+	size_t h_size;
+	int err;
+
+	if (is_sha256(realm)) {
+		digest_printf = sha256_printf;
+		h_size = SHA256_DIGEST_LENGTH;
+	}
+	else {
+		digest_printf = md5_printf;
+		h_size = MD5_SIZE;
+	}
+	*size = h_size;
+
+	err = digest_printf(ha1, "%s:%s:%s",
+			    realm->user, realm->realm, realm->pass);
 	if (err)
 		return err;
 
-	err = md5_printf(ha2, "%s:%s", met, uri);
+	err = digest_printf(ha2, "%s:%s", met, uri);
 	if (err)
 		return err;
 
 	if (realm->qop)
-		return md5_printf(digest, "%w:%s:%08x:%016llx:auth:%w",
-				  ha1, sizeof(ha1),
-				  realm->nonce,
-				  realm->nc,
-				  cnonce,
-				  ha2, sizeof(ha2));
+		return digest_printf(digest, "%w:%s:%08x:%016llx:auth:%w",
+				     ha1, h_size,
+				     realm->nonce,
+				     realm->nc,
+				     cnonce,
+				     ha2, h_size);
 	else
-		return md5_printf(digest, "%w:%s:%w",
-				  ha1, sizeof(ha1),
-				  realm->nonce,
-				  ha2, sizeof(ha2));
+		return digest_printf(digest, "%w:%s:%w",
+				     ha1, h_size,
+				     realm->nonce,
+				     ha2, h_size);
 }
 
 
@@ -118,6 +168,71 @@ static bool cmp_handler(struct le *le, void *arg)
 		return false;
 
 	return 0 == pl_strcasecmp(chrealm, realm->realm);
+}
+
+
+static bool is_supported(const struct pl *algorithm)
+{
+	return !pl_isset(algorithm) ||
+		0 == pl_strcasecmp(algorithm, "md5") ||
+		0 == pl_strcasecmp(algorithm, "sha-256");
+}
+
+
+/*
+ * Challenge for this realm was already accepted from the current message with
+ * another algorithm: server offers alternatives, listed in preference order
+ * (RFC 8760), only the first supported one is answered
+ */
+static bool is_alternative(const struct sip_auth *auth, enum sip_hdrid hdr,
+			   const struct httpauth_digest_chall *ch)
+{
+	struct le *le;
+
+	for (le = auth->realml.head; le; le = le->next) {
+
+		const struct realm *realm = le->data;
+		const char *alg = realm->algorithm ? realm->algorithm : "md5";
+
+		if (realm->seq != auth->seq || realm->hdr != hdr ||
+		    pl_strcasecmp(&ch->realm, realm->realm))
+			continue;
+
+		if (pl_isset(&ch->algorithm) ?
+		    pl_strcasecmp(&ch->algorithm, alg) :
+		    str_casecmp(alg, "md5"))
+			return true;
+	}
+
+	return false;
+}
+
+
+/* Stops at a realm for which no offered algorithm is supported */
+static bool unsupported_handler(const struct sip_hdr *hdr,
+				const struct sip_msg *msg, void *arg)
+{
+	struct httpauth_digest_chall ch;
+	struct sip_auth *auth = arg;
+	struct le *le;
+	(void)msg;
+
+	if (httpauth_digest_challenge_decode(&ch, &hdr->val) ||
+	    is_supported(&ch.algorithm))
+		return false;
+
+	for (le = auth->realml.head; le; le = le->next) {
+
+		const struct realm *realm = le->data;
+
+		if (realm->seq == auth->seq && realm->hdr == hdr->id &&
+		    0 == pl_strcasecmp(&ch.realm, realm->realm))
+			return false;
+	}
+
+	auth->err = ENOSYS;
+
+	return true;
 }
 
 
@@ -135,10 +250,9 @@ static bool auth_handler(const struct sip_hdr *hdr, const struct sip_msg *msg,
 		goto out;
 	}
 
-	if (pl_isset(&ch.algorithm) && pl_strcasecmp(&ch.algorithm, "md5")) {
-		err = ENOSYS;
-		goto out;
-	}
+	/* unsupported algorithms are checked after all challenges */
+	if (!is_supported(&ch.algorithm) || is_alternative(auth, hdr->id, &ch))
+		return false;
 
 	realm = list_ledata(list_apply(&auth->realml, true, cmp_handler,
 				       &ch.realm));
@@ -173,10 +287,12 @@ static bool auth_handler(const struct sip_hdr *hdr, const struct sip_msg *msg,
 		realm->nonce  = mem_deref(realm->nonce);
 		realm->qop    = mem_deref(realm->qop);
 		realm->opaque = mem_deref(realm->opaque);
+		realm->algorithm = mem_deref(realm->algorithm);
 	}
 
 	realm->hdr = hdr->id;
 	realm->nc  = 1;
+	realm->seq = auth->seq;
 
 	err = pl_strdup(&realm->nonce, &ch.nonce);
 
@@ -185,6 +301,9 @@ static bool auth_handler(const struct sip_hdr *hdr, const struct sip_msg *msg,
 
 	if (pl_isset(&ch.opaque))
 		err |= pl_strdup(&realm->opaque, &ch.opaque);
+
+	if (pl_isset(&ch.algorithm))
+		err |= pl_strdup(&realm->algorithm, &ch.algorithm);
 
  out:
 	if (err) {
@@ -210,12 +329,22 @@ int sip_auth_authenticate(struct sip_auth *auth, const struct sip_msg *msg)
 	if (!auth || !msg)
 		return EINVAL;
 
+	++auth->seq;
+
 	if (sip_msg_hdr_apply(msg, true, SIP_HDR_WWW_AUTHENTICATE,
 			      auth_handler, auth))
 		return auth->err;
 
 	if (sip_msg_hdr_apply(msg, true, SIP_HDR_PROXY_AUTHENTICATE,
 			      auth_handler, auth))
+		return auth->err;
+
+	if (sip_msg_hdr_apply(msg, true, SIP_HDR_WWW_AUTHENTICATE,
+			      unsupported_handler, auth))
+		return auth->err;
+
+	if (sip_msg_hdr_apply(msg, true, SIP_HDR_PROXY_AUTHENTICATE,
+			      unsupported_handler, auth))
 		return auth->err;
 
 	return 0;
@@ -235,9 +364,10 @@ int sip_auth_encode(struct mbuf *mb, struct sip_auth *auth, const char *met,
 
 		const uint64_t cnonce = rand_u64();
 		struct realm *realm = le->data;
-		uint8_t digest[MD5_SIZE];
+		uint8_t digest[SHA256_DIGEST_LENGTH];
+		size_t size;
 
-		err = mkdigest(digest, realm, met, uri, cnonce);
+		err = mkdigest(digest, &size, realm, met, uri, cnonce);
 		if (err)
 			break;
 
@@ -260,7 +390,7 @@ int sip_auth_encode(struct mbuf *mb, struct sip_auth *auth, const char *met,
 		err |= mbuf_printf(mb, ", nonce=\"%s\"", realm->nonce);
 		err |= mbuf_printf(mb, ", uri=\"%s\"", uri);
 		err |= mbuf_printf(mb, ", response=\"%w\"",
-				   digest, sizeof(digest));
+				   digest, size);
 
 		if (realm->opaque)
 			err |= mbuf_printf(mb, ", opaque=\"%s\"",
@@ -273,6 +403,10 @@ int sip_auth_encode(struct mbuf *mb, struct sip_auth *auth, const char *met,
 		}
 
 		++realm->nc;
+
+		if (realm->algorithm)
+			err |= mbuf_printf(mb, ", algorithm=%s",
+					   realm->algorithm);
 
 		err |= mbuf_write_str(mb, "\r\n");
 		if (err)

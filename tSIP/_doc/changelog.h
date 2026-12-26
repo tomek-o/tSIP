@@ -1546,5 +1546,7 @@ Version 0.4.3
 	- FIXED: RTP streaming: stream could not be stopped if its audio source failed already while starting
 	- FIXED: settings patch / partial update without "Accounts" section removed all accounts except the first one
 	- button container configuration: option to shape window from the background bitmap, for main container (borderless main window) and tray notifier container (notifier gets borderless)
+	- translations: added missing texts (registration and call states, account related texts, call history details) in all languages
+	- SIP authentication: added SHA-256 digest algorithm (RFC 8760), ported from upstream libre
 */
 
