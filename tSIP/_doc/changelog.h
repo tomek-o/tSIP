@@ -1528,7 +1528,7 @@ Version 0.4.2
 	- added nicer text descriptions for WSA errors like 10060 (TCP connection timeout), 10061 (TCP connection refused)
 
 Version 0.4.3
-	- RTP streaming (paging TX) streams are a subtype of call:
+	- RTP streaming (paging TX) streams are treated as a subtype of call:
 		- multiple streams can run at the same time, each one uses a LINE button (single-call configuration without LINE buttons: one call or stream)
 		- stream can be selected with its LINE button, hung up, muted and its audio source can be changed like for a call
 		- streaming can be started during a call and calls can be received / made during streaming (an incoming call was rejected with 486 before)
@@ -1548,5 +1548,8 @@ Version 0.4.3
 	- button container configuration: option to shape window from the background bitmap, for main container (borderless main window) and tray notifier container (notifier gets borderless)
 	- translations: added missing texts (registration and call states, account related texts, call history details) in all languages
 	- SIP authentication: added SHA-256 digest algorithm (RFC 8760), ported from upstream libre
+	- new plugins:
+		- Announcements: playing RTP streams according to schedule (examples for school bells and shop)
+		- RmlUi: replacing completely GUI
 */
 
